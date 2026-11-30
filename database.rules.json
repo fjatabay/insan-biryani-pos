@@ -1,0 +1,8 @@
+{
+  "rules": {
+    "pos": {
+      ".read": true,
+      ".write": true
+    }
+  }
+}

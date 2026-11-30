@@ -1,0 +1,2755 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>Insan Biryani — POS</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🍛</text></svg>">
+  <style>
+    /* ======= TOKENS ======= */
+    :root {
+      /* Base font scale — bumped up for easier reading on a tablet / with eyeglasses.
+         Everything else is sized in rem, so this scales the whole UI proportionally. */
+      font-size: 120%;
+      --pri:        #C07B35;
+      --pri-dk:     #8B5520;
+      --pri-lt:     #E8A95B;
+      --accent:     #F0C755;
+      --bg:         #FFF8EF;
+      --bg-card:    #FFFFFF;
+      --bg-soft:    #FEF3E4;
+      --border:     #EDD9BC;
+      --txt:        #2B1A0A;
+      --txt-2:      #6B4620;
+      --txt-3:      #A07248;
+      --green:      #2E7D32;
+      --green-lt:   #E8F5E9;
+      --red:        #C62828;
+      --red-lt:     #FFEBEE;
+      --blue:       #1565C0;
+      --blue-lt:    #E3F2FD;
+      --purple:     #6A1B9A;
+      --purple-lt:  #F3E5F5;
+      --r:          16px;
+      --r-sm:       10px;
+      --sh:         0 4px 18px rgba(160,90,20,.12);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--txt);
+      min-height: 100vh;
+      -webkit-tap-highlight-color: transparent;
+      font-size: 1rem;
+    }
+
+    /* ======= HEADER ======= */
+    .hdr {
+      background: linear-gradient(135deg, #7B3B0F 0%, #C07B35 60%, #D99545 100%);
+      color: #fff;
+      padding: 16px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      position: sticky;
+      top: 0;
+      z-index: 200;
+      box-shadow: 0 4px 20px rgba(0,0,0,.2);
+    }
+    .hdr-brand { display: flex; align-items: center; gap: 14px; }
+    .hdr-icon {
+      width: 48px; height: 48px;
+      background: rgba(255,255,255,.2);
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.6rem;
+    }
+    .hdr-title  { font-size: 1.4rem; font-weight: 800; }
+    .hdr-sub    { font-size: 0.85rem; opacity: .9; margin-top: 2px; }
+    .hdr-total  { text-align: right; }
+    .hdr-tlabel { font-size: 0.8rem; opacity: .8; text-transform: uppercase; font-weight: 700; }
+    .hdr-tamt   { font-size: 1.8rem; font-weight: 900; line-height: 1.1; }
+
+    /* ======= LAYOUT ======= */
+    .main {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 20px;
+    }
+
+    /* Narrow screens (tablet portrait / resized window): single column. The two
+       side-by-side panes are "unwrapped" so the cards stack in workflow order:
+       Stats → Menu → Current Order → Order Details → Sales Log (history) last. */
+    .layout-split { display: flex; flex-direction: column; }
+    @media (max-width: 859.98px) {
+      .left-pane, .right-pane { display: contents; }
+      .stats           { order: 1; }
+      .menu-section    { order: 2; }
+      .cart-section    { order: 3; }
+      .details-section { order: 4; }
+      .log-section     { order: 5; }
+    }
+
+    @media (min-width: 860px) {
+      .layout-split {
+        display: grid;
+        grid-template-columns: 1.5fr 1fr;
+        gap: 24px;
+        align-items: start;
+      }
+      .right-pane {
+        position: sticky;
+        top: 90px;
+      }
+    }
+
+    /* ======= STATS ======= */
+    .stats { display: grid; grid-template-columns: repeat(3,1fr); gap: 14px; margin-bottom: 20px; }
+    .stat {
+      background: var(--bg-card); border: 1px solid var(--border);
+      border-radius: var(--r-sm); padding: 16px 10px;
+      text-align: center; box-shadow: var(--sh);
+      display: flex; flex-direction: column; justify-content: center;
+    }
+    .stat-v { font-size: 1.6rem; font-weight: 900; color: var(--pri-dk); }
+    .stat-l { font-size: 0.8rem; color: var(--txt-3); text-transform: uppercase; font-weight: 700; margin-top: 4px; }
+
+    /* ======= SECTION CARD ======= */
+    .card {
+      background: var(--bg-card); border: 1px solid var(--border);
+      border-radius: var(--r); padding: 20px; margin-bottom: 20px;
+      box-shadow: var(--sh);
+    }
+    .card-hdr { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+    .card-title { font-size: 1.1rem; font-weight: 800; color: var(--pri-dk); display: flex; align-items: center; gap: 8px; }
+
+    /* ======= MENU ======= */
+    .cat-tabs { display: flex; flex-wrap: wrap; gap: 10px; padding-bottom: 10px; }
+    .cat-tab {
+      padding: 10px 18px; border-radius: 24px; border: 2px solid var(--border);
+      background: #fff; font-size: 0.95rem; font-weight: 700; color: var(--txt-2);
+      cursor: pointer; transition: all .2s;
+    }
+    .cat-tab.active { background: var(--pri); border-color: var(--pri); color: #fff; box-shadow: 0 4px 12px rgba(192,123,53,.3); }
+
+    .items-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+      gap: 12px; margin-top: 14px;
+    }
+    .item-btn {
+      background: var(--bg-soft); border: 2px solid var(--border);
+      border-radius: var(--r-sm); padding: 14px; cursor: pointer;
+      text-align: left; transition: all .2s; position: relative;
+    }
+    .item-btn.in-cart { border-color: var(--pri); background: #FEF0DC; }
+    .item-name  { font-size: 1.05rem; font-weight: 800; color: var(--txt); line-height: 1.3; }
+    .item-price { font-size: 1.15rem; font-weight: 900; color: var(--pri-dk); margin-top: 6px; }
+    .item-qty-badge {
+      position: absolute; top: -8px; right: -8px;
+      background: var(--pri); color: #fff; border-radius: 12px;
+      font-size: 0.9rem; font-weight: 800; padding: 4px 10px;
+      box-shadow: 0 2px 8px rgba(0,0,0,.2);
+    }
+
+    /* ======= CART ======= */
+    .cart-empty { text-align: center; padding: 30px 10px; color: var(--txt-3); font-size: 1.1rem; }
+    .cart-row { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--border); }
+    .cart-info { flex: 1; }
+    .cart-iname { font-size: 1.1rem; font-weight: 800; }
+    .cart-iprice { font-size: 0.9rem; color: var(--txt-3); }
+    .qty-ctrl { display: flex; align-items: center; gap: 8px; }
+    .qbtn {
+      width: 36px; height: 36px; border-radius: 8px; border: 2px solid var(--border);
+      background: #fff; font-size: 1.4rem; font-weight: 800; cursor: pointer;
+      color: var(--pri-dk); display: flex; align-items: center; justify-content: center;
+    }
+    .qnum { font-size: 1.2rem; font-weight: 900; min-width: 28px; text-align: center; }
+    .cart-subtotal { font-size: 1.1rem; font-weight: 900; color: var(--pri-dk); min-width: 65px; text-align: right; }
+    .cart-foot {
+      background: var(--bg-soft); border-radius: var(--r-sm);
+      padding: 16px; margin-top: 16px; display: flex; justify-content: space-between; align-items: center;
+    }
+    .cart-foot-label { font-size: 1.1rem; font-weight: 800; }
+    .cart-foot-amt   { font-size: 1.8rem; font-weight: 900; color: var(--pri-dk); }
+
+    /* ======= FORMS & BUTTONS ======= */
+    .form-lbl { font-size: 0.85rem; font-weight: 800; text-transform: uppercase; color: var(--txt-2); margin-bottom: 6px; display: block;}
+    .form-inp {
+      padding: 14px; border: 2px solid var(--border); border-radius: var(--r-sm);
+      font-size: 1.2rem; width: 100%; margin-bottom: 12px; font-weight: 600;
+    }
+    .pay-modes { display: flex; gap: 10px; margin-bottom: 16px; }
+    .pm-btn {
+      flex: 1; padding: 12px; border: 2px solid var(--border); border-radius: var(--r-sm);
+      background: #fff; font-size: 1rem; font-weight: 800; cursor: pointer; color: var(--txt-2);
+    }
+    .pm-btn.active { background: var(--pri); border-color: var(--pri); color: #fff; }
+
+    .change-box {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 16px; border-radius: var(--r-sm); border: 2px solid var(--green); background: var(--green-lt); margin-bottom: 16px;
+    }
+    .change-box.neg { border-color: var(--red); background: var(--red-lt); }
+    .change-lbl { font-size: 1.1rem; font-weight: 800; color: var(--green); }
+    .change-amt { font-size: 1.6rem; font-weight: 900; color: var(--green); }
+    .change-box.neg .change-lbl, .change-box.neg .change-amt { color: var(--red); }
+
+    .btn {
+      padding: 14px 20px; border-radius: var(--r-sm); border: none;
+      font-size: 1.1rem; font-weight: 800; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px;
+    }
+    .btn-primary { background: linear-gradient(135deg, var(--pri), var(--pri-dk)); color: #fff; }
+    .btn-success { background: linear-gradient(135deg, #43A047, #1B5E20); color: #fff; }
+    .btn-export { background: #1E88E5; color: #fff; padding: 10px 16px; font-size: 0.9rem; }
+    .btn-ghost { background: #fff; border: 2px solid var(--border); color: var(--txt-2); }
+    .btn-row { display: flex; gap: 12px; }
+
+    /* ======= LOG TABLE ======= */
+    .tbl-wrap { overflow-x: auto; border-radius: var(--r-sm); border: 1px solid var(--border); }
+    table.log { width: 100%; border-collapse: collapse; font-size: 0.95rem; white-space: nowrap; }
+    table.log th { background: var(--bg-soft); padding: 12px; text-align: left; }
+    table.log td { padding: 12px; border-bottom: 1px solid var(--border); }
+    .badge { padding: 4px 10px; border-radius: 12px; font-size: 0.8rem; font-weight: 800; }
+    .b-cash { background: var(--green-lt); color: var(--green); }
+    .b-gcash { background: var(--blue-lt); color: var(--blue); }
+    .b-maya { background: var(--purple-lt); color: var(--purple); }
+    .b-unpaid, .b-pending { background: var(--red-lt); color: var(--red); }
+    .b-done { background: var(--green-lt); color: var(--green); }
+    .log-actions { display: flex; gap: 6px; align-items: center; }
+    .log-actions .btn { padding: 5px 8px; font-size: 0.8rem; display: inline-flex; }
+    .order-no { font-size: 1.1rem; font-weight: 900; color: var(--pri-dk); }
+    .log-tabs { display: flex; gap: 10px; margin-bottom: 14px; }
+    .log-tab {
+      padding: 10px 18px; border-radius: 24px; border: 2px solid var(--border);
+      background: #fff; font-size: 0.95rem; font-weight: 700; color: var(--txt-2);
+      cursor: pointer; transition: all .2s; display: flex; align-items: center; gap: 8px;
+    }
+    .log-tab.active { background: var(--pri); border-color: var(--pri); color: #fff; box-shadow: 0 4px 12px rgba(192,123,53,.3); }
+    .log-tab-count { background: var(--bg-soft); color: var(--txt-2); border-radius: 12px; padding: 1px 9px; font-size: 0.8rem; font-weight: 800; }
+    .log-tab.active .log-tab-count { background: rgba(255,255,255,.25); color: #fff; }
+
+    .ready-options { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 8px; }
+    .ready-btn {
+      padding: 10px 8px; border: 2px solid var(--border); border-radius: var(--r-sm);
+      background: #fff; font-size: 0.95rem; font-weight: 800; color: var(--txt-2); cursor: pointer;
+    }
+    .ready-btn.active { background: var(--pri); border-color: var(--pri); color: #fff; }
+    .ready-preview {
+      background: var(--bg-soft); border: 1px solid var(--border); border-radius: var(--r-sm);
+      color: var(--pri-dk); font-size: 0.95rem; font-weight: 800; padding: 10px 12px; margin-bottom: 14px;
+    }
+    .field-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+    .status-modes { display: flex; gap: 10px; margin-bottom: 12px; }
+    .status-btn {
+      flex: 1; padding: 12px; border: 2px solid var(--border); border-radius: var(--r-sm);
+      background: #fff; font-size: 1rem; font-weight: 800; color: var(--txt-2); cursor: pointer;
+    }
+    .status-btn.pending.active { background: var(--red); border-color: var(--red); color: #fff; }
+    .status-btn.done.active { background: var(--green); border-color: var(--green); color: #fff; }
+    .edit-items { border: 1px solid var(--border); border-radius: var(--r-sm); margin: 12px 0; overflow: hidden; }
+    .edit-item-row {
+      display: grid; grid-template-columns: 1fr auto auto; gap: 10px; align-items: center;
+      padding: 10px 12px; border-bottom: 1px solid var(--border);
+    }
+    .edit-item-row:last-child { border-bottom: none; }
+    .edit-total {
+      display: flex; justify-content: space-between; align-items: center;
+      background: var(--bg-soft); border-radius: var(--r-sm); padding: 12px 14px;
+      font-size: 1.1rem; font-weight: 900; color: var(--pri-dk); margin: 12px 0;
+    }
+    .modal-wide { max-width: 940px; }
+
+    /* ======= MODALS (CRUD) ======= */
+    .modal-overlay {
+      position: fixed; inset: 0; background: rgba(0,0,0,.6); z-index: 500;
+      display: none; align-items: center; justify-content: center; padding: 20px;
+    }
+    .modal-overlay.open { display: flex; }
+    .modal-card {
+      background: #fff; border-radius: var(--r); width: 100%; max-width: 600px;
+      max-height: 90vh; overflow-y: auto; padding: 24px; box-shadow: 0 10px 40px rgba(0,0,0,.3);
+    }
+    
+    .menu-crud-row { display: flex; gap: 10px; margin-bottom: 10px; align-items: center; background: var(--bg-soft); padding: 10px; border-radius: var(--r-sm); border: 1px solid var(--border);}
+    .menu-crud-row input { flex: 1; padding: 8px; border: 1px solid #ccc; border-radius: 6px; font-size: 1rem; }
+    .menu-crud-row input[type="number"] { max-width: 100px; }
+    .crud-btn { padding: 8px 12px; border: none; border-radius: 6px; cursor: pointer; font-weight: bold; }
+    .btn-red { background: var(--red); color: white; }
+    .btn-green { background: var(--green); color: white; }
+
+    /* ======= EDITABLE TABLES (inventory / fixed costs) ======= */
+    .inv-tbl { width: 100%; min-width: 620px; border-collapse: collapse; }
+    .inv-tbl th {
+      background: var(--bg-soft); text-align: left; padding: 8px 10px;
+      font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.03em;
+      font-weight: 800; color: var(--txt-3); white-space: nowrap;
+      border-bottom: 2px solid var(--border);
+    }
+    .inv-tbl td { padding: 6px 8px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+    .inv-tbl tr:last-child td { border-bottom: none; }
+    .inv-tbl input, .inv-tbl select {
+      width: 100%; padding: 8px; border: 1px solid #ccc; border-radius: 6px;
+      font-size: 0.95rem; box-sizing: border-box; background: #fff;
+    }
+    .inv-tbl tr.low td { background: var(--red-lt); }
+    .inv-tbl tr.low td:first-child { box-shadow: inset 3px 0 0 var(--red); }
+    .inv-tbl .num { width: 120px; }
+    .inv-tbl .unit-col { width: 110px; }
+    .inv-tbl .act-col { width: 108px; }
+    .inv-tbl td input, .inv-tbl td select { min-width: 96px; }
+    .inv-tbl td.acts { white-space: nowrap; text-align: right; }
+    .inv-tbl td.acts .crud-btn { padding: 8px 10px; }
+    .inv-tbl td.acts input, .inv-tbl td.acts select { min-width: 0; }
+    .inv-group-label {
+      font-size: 0.8rem; font-weight: 800; text-transform: uppercase;
+      color: var(--txt-3); margin: 16px 0 6px;
+    }
+
+    /* ======= SALES SUMMARY (dashboard) ======= */
+    .summary-totals {
+      display: flex; justify-content: space-around; gap: 10px;
+      background: var(--bg-soft); border: 1px solid var(--border); border-radius: var(--r-sm);
+      padding: 14px; margin-bottom: 18px; text-align: center;
+    }
+    .summary-tot-v { font-size: 1.4rem; font-weight: 900; color: var(--pri-dk); line-height: 1.1; }
+    .summary-tot-l { font-size: 0.72rem; text-transform: uppercase; font-weight: 700; color: var(--txt-3); margin-top: 3px; }
+    .summary-row {
+      display: grid; grid-template-columns: 1fr auto; gap: 5px 14px;
+      align-items: center; padding: 12px 2px; border-bottom: 1px solid var(--border);
+    }
+    .summary-row:last-child { border-bottom: none; }
+    .summary-name { font-size: 1.05rem; font-weight: 800; color: var(--txt); }
+    .summary-qty { font-size: 1.3rem; font-weight: 900; color: var(--pri-dk); text-align: right; }
+    .summary-bar-wrap { background: var(--bg-soft); border: 1px solid var(--border); border-radius: 8px; height: 12px; overflow: hidden; }
+    .summary-bar { height: 100%; background: linear-gradient(90deg, var(--pri-lt), var(--pri)); border-radius: 8px; }
+    .summary-rev { font-size: 0.85rem; font-weight: 700; color: var(--txt-3); text-align: right; }
+
+    @media (max-width: 640px) {
+      .field-grid { grid-template-columns: 1fr; }
+      .ready-options { grid-template-columns: repeat(2, 1fr); }
+      .edit-item-row { grid-template-columns: 1fr; }
+      .log-actions { flex-wrap: wrap; }
+    }
+
+    /* ======= TOAST ======= */
+    .toast {
+      position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%) translateY(100px);
+      background: var(--green); color: #fff; padding: 14px 28px; border-radius: 30px;
+      font-size: 1.1rem; font-weight: 800; box-shadow: 0 4px 20px rgba(0,0,0,.3);
+      z-index: 9999; transition: transform .3s; pointer-events: none;
+    }
+    .toast.show { transform: translateX(-50%) translateY(0); }
+
+    /* ======= CLOUD SYNC STATUS ======= */
+    .sync-pill { display: inline-flex; align-items: center; gap: 6px; }
+    .sync-dot { width: 9px; height: 9px; border-radius: 50%; background: #FFD54F; box-shadow: 0 0 0 2px rgba(255,255,255,.35); }
+    .sync-ok .sync-dot { background: #69F0AE; }
+    .sync-off .sync-dot, .sync-err .sync-dot { background: #FF8A80; }
+    .sync-local .sync-dot { background: #CFD8DC; }
+  </style>
+</head>
+<body>
+
+<header class="hdr">
+  <div class="hdr-brand">
+    <div class="hdr-icon">🍛</div>
+    <div>
+      <div class="hdr-title">Insan Biryani</div>
+      <div class="hdr-sub">Night Market POS · <span id="syncStatus" class="sync-pill sync-local"><span class="sync-dot"></span><span id="syncText">Loading…</span></span></div>
+    </div>
+  </div>
+  <div class="hdr-total">
+    <div class="hdr-tlabel">Tonight's Sales</div>
+    <div class="hdr-tamt" id="hdrTotal">₱0</div>
+  </div>
+</header>
+
+<div class="main layout-split">
+  
+  <div class="left-pane">
+    <div id="lowStockBanner" style="display:none;"></div>
+    <div class="stats">
+      <div class="stat"><div class="stat-v" id="stTxns">0</div><div class="stat-l">Transactions</div></div>
+      <div class="stat"><div class="stat-v" id="stItems">0</div><div class="stat-l">Items Sold</div></div>
+      <div class="stat">
+        <div class="stat-v" id="stBest" style="font-size: 1.1rem; min-height: 38px; display: flex; align-items: center; justify-content: center; line-height: 1.2;">—</div>
+        <div class="stat-l">Best Seller</div>
+      </div>
+    </div>
+
+    <div class="card menu-section">
+      <div class="card-hdr">
+        <div class="card-title">📋 Menu</div>
+        <div style="display:flex; gap:8px;">
+          <button class="btn btn-ghost" style="padding: 8px 14px; font-size: 0.9rem;" onclick="openInventoryModal()">📦 Inventory</button>
+          <button class="btn btn-ghost" style="padding: 8px 14px; font-size: 0.9rem;" onclick="openMenuModal()">⚙️ Manage Menu</button>
+        </div>
+      </div>
+
+      <div class="cat-tabs" id="catTabs"></div>
+      <div id="menuContainer"></div>
+    </div>
+
+    <div class="card log-section">
+      <div class="card-hdr">
+        <div class="card-title">📊 Sales Log</div>
+        <div style="display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end;">
+          <button class="btn btn-primary" style="padding: 10px 16px; font-size: 0.9rem;" onclick="openProfitModal()">💰 Profit</button>
+          <button class="btn btn-primary" style="padding: 10px 16px; font-size: 0.9rem;" onclick="openSummaryModal()">📈 Summary</button>
+          <button class="btn btn-export" onclick="exportCSV()">⬇ Export CSV</button>
+          <button class="btn btn-ghost" style="padding: 10px 16px; font-size: 0.9rem;" onclick="openBackupModal()">💾 Backup</button>
+          <button class="btn btn-red" style="padding: 10px 16px; font-size: 0.9rem;" onclick="clearSalesLog()">🗑 Reset Log</button>
+        </div>
+      </div>
+      <div class="log-tabs" id="logTabs">
+        <button class="log-tab active" id="logTabPending" onclick="setLogFilter('pending', this)">🔥 Active <span class="log-tab-count" id="cntPending">0</span></button>
+        <button class="log-tab" id="logTabDone" onclick="setLogFilter('done', this)">✅ Done <span class="log-tab-count" id="cntDone">0</span></button>
+      </div>
+      <div class="tbl-wrap">
+        <table class="log">
+          <thead>
+            <tr>
+              <th>Order #</th>
+              <th>Customer</th>
+              <th>Time</th>
+              <th>Ready At</th>
+              <th>Qty</th>
+              <th>Items</th>
+              <th>Total</th>
+              <th>Payment</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="logBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="right-pane">
+    <div class="card cart-section">
+      <div class="card-title" style="margin-bottom: 16px;">🛒 Current Order</div>
+      <div id="cartBody"><div class="cart-empty">No items yet — tap a menu item to start.</div></div>
+      <div id="cartFoot" style="display:none;">
+        <div class="cart-foot">
+          <div class="cart-foot-label">Total</div>
+          <div class="cart-foot-amt" id="cartTotal">₱0</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card details-section">
+      <div class="card-title" style="margin-bottom: 16px;">💳 Order Details</div>
+
+      <label class="form-lbl">Customer Name (optional)</label>
+      <input id="customerNameIn" class="form-inp" type="text" placeholder="e.g. Juan" autocomplete="off">
+
+      <label class="form-lbl">Ready In</label>
+      <div class="ready-options" id="readyBtns">
+        <button class="ready-btn" onclick="setReadyMinutes(5,this)">5 mins</button>
+        <button class="ready-btn active" onclick="setReadyMinutes(10,this)">10 mins</button>
+        <button class="ready-btn" onclick="setReadyMinutes(20,this)">20 mins</button>
+        <button class="ready-btn" onclick="setReadyMinutes(25,this)">25 mins</button>
+      </div>
+      <div class="ready-preview" id="readyPreview">Ready time will appear here.</div>
+
+      <label class="form-lbl">Payment Mode</label>
+      <div class="pay-modes" id="orderPayModes">
+        <button class="pm-btn active" onclick="setMode('Unpaid',this)">Unpaid</button>
+        <button class="pm-btn" onclick="setMode('Cash',this)">💵 Cash</button>
+        <button class="pm-btn" onclick="setMode('GCash',this)">📱 GCash</button>
+        <button class="pm-btn" onclick="setMode('Maya',this)">💜 Maya</button>
+      </div>
+
+      <div id="cashWrap" style="display:none;">
+        <label class="form-lbl">Cash Tendered (₱)</label>
+        <input id="cashIn" class="form-inp" type="number" min="0" placeholder="0.00" oninput="calcChange()">
+        <div id="changeDsp" style="display:none;">
+          <div class="change-box" id="changeBox">
+            <span class="change-lbl" id="changeLbl">Change</span>
+            <span class="change-amt" id="changeAmt">₱0.00</span>
+          </div>
+        </div>
+      </div>
+
+      <label class="form-lbl">Notes (optional)</label>
+      <input id="notesIn" class="form-inp" type="text" placeholder="e.g. extra spicy">
+
+      <div class="btn-row" style="margin-top:10px;">
+        <button class="btn btn-ghost" onclick="clearCart()">🗑 Clear</button>
+        <button class="btn btn-success" style="flex:1" onclick="logSale()">✅ Log Order</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="menuModal" onclick="if(event.target===this) closeMenuModal()">
+  <div class="modal-card">
+    <div class="card-hdr">
+      <h2 style="font-size: 1.4rem; color: var(--pri-dk);">⚙️ Menu Manager</h2>
+      <button class="btn btn-ghost" onclick="closeMenuModal()">✕</button>
+    </div>
+    
+    <div style="margin-bottom: 20px;">
+      <label class="form-lbl">Select Category to Edit</label>
+      <select id="editCatSelect" class="form-inp" onchange="renderMenuEditorItems()"></select>
+    </div>
+
+    <div id="menuEditorItems"></div>
+
+    <div style="margin-top: 20px; padding-top: 20px; border-top: 2px solid var(--border);">
+      <h3 style="font-size: 1.1rem; margin-bottom: 10px;">➕ Add New Category</h3>
+      <div style="display: flex; gap: 10px;">
+        <input id="newCatName" class="form-inp" style="margin:0;" placeholder="e.g. 🥤 Drinks">
+        <button class="btn btn-primary" onclick="addCategory()">Add</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="inventoryModal" onclick="if(event.target===this) closeInventoryModal()">
+  <div class="modal-card modal-wide">
+    <div class="card-hdr">
+      <h2 style="font-size: 1.4rem; color: var(--pri-dk);">📦 Inventory</h2>
+      <button class="btn btn-ghost" onclick="closeInventoryModal()">✕</button>
+    </div>
+
+    <div id="inventoryList"></div>
+
+    <div style="margin-top: 20px; padding-top: 20px; border-top: 2px solid var(--border);">
+      <h3 style="font-size: 1.1rem; margin-bottom: 10px;">➕ Add New Inventory Item</h3>
+      <div class="tbl-wrap">
+        <table class="inv-tbl">
+          <thead>
+            <tr>
+              <th class="unit-col">Type</th>
+              <th>Name</th>
+              <th class="unit-col">Unit</th>
+              <th class="num">₱ / unit</th>
+              <th class="num">Stock</th>
+              <th class="num">Low at</th>
+              <th class="act-col"></th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>
+                <select id="newInvKind">
+                  <option value="food">Food</option>
+                  <option value="container">Container</option>
+                </select>
+              </td>
+              <td><input id="newInvName" placeholder="e.g. Chicken"></td>
+              <td><input id="newInvUnit" placeholder="kg"></td>
+              <td><input id="newInvUnitCost" type="number" min="0" step="0.01" placeholder="0.00"></td>
+              <td><input id="newInvStock" type="number" min="0" placeholder="0"></td>
+              <td><input id="newInvLowAt" type="number" min="0" placeholder="50"></td>
+              <td class="acts"><button class="btn btn-primary" onclick="addInventoryItem()">Add</button></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div style="margin-top: 24px; padding-top: 20px; border-top: 2px solid var(--border);">
+      <h3 style="font-size: 1.1rem; margin-bottom: 4px;">💸 Nightly Fixed Costs</h3>
+      <p style="font-size:0.85rem; color:var(--txt-3); margin-bottom:10px;">Applied to every night's profit (rent, gas, labor…).</p>
+      <div id="fixedCostsList"></div>
+      <div class="tbl-wrap" style="margin-top:10px;">
+        <table class="inv-tbl">
+          <thead>
+            <tr>
+              <th>Add cost</th>
+              <th class="num">₱ / night</th>
+              <th class="act-col"></th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><input id="newFixedLabel" placeholder="e.g. Stall Rent"></td>
+              <td><input id="newFixedAmount" type="number" min="0" step="0.01" placeholder="0.00"></td>
+              <td class="acts"><button class="btn btn-primary" onclick="addFixedCost()">Add</button></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="orderEditModal" onclick="if(event.target===this) closeOrderEditModal()">
+  <div class="modal-card modal-wide">
+    <div class="card-hdr">
+      <h2 id="editOrderTitle" style="font-size: 1.4rem; color: var(--pri-dk);">Edit Order</h2>
+      <button class="btn btn-ghost" onclick="closeOrderEditModal()">✕</button>
+    </div>
+
+    <div class="field-grid">
+      <div>
+        <label class="form-lbl">Customer Name (optional)</label>
+        <input id="editCustomerNameIn" class="form-inp" type="text" placeholder="Customer name">
+      </div>
+      <div>
+        <label class="form-lbl">Notes (optional)</label>
+        <input id="editNotesIn" class="form-inp" type="text" placeholder="e.g. extra spicy">
+      </div>
+    </div>
+
+    <label class="form-lbl">Ready In</label>
+    <div class="ready-options" id="editReadyBtns">
+      <button class="ready-btn" onclick="setEditReadyMinutes(5,this)">5 mins</button>
+      <button class="ready-btn active" onclick="setEditReadyMinutes(10,this)">10 mins</button>
+      <button class="ready-btn" onclick="setEditReadyMinutes(20,this)">20 mins</button>
+      <button class="ready-btn" onclick="setEditReadyMinutes(25,this)">25 mins</button>
+    </div>
+    <div class="ready-preview" id="editReadyPreview">Ready time will appear here.</div>
+
+    <label class="form-lbl">Items</label>
+    <div class="edit-items" id="editItemsBody"></div>
+    <div style="display:flex; gap:10px; margin-bottom:12px;">
+      <select id="editAddItemSelect" class="form-inp" style="margin:0;"></select>
+      <button class="btn btn-primary" onclick="addEditSelectedItem()">Add Item</button>
+    </div>
+    <div class="edit-total">
+      <span>Total</span>
+      <span id="editOrderTotal">₱0</span>
+    </div>
+
+    <label class="form-lbl">Payment Mode</label>
+    <div class="pay-modes" id="editPayModes">
+      <button class="pm-btn active" onclick="setEditMode('Unpaid',this)">Unpaid</button>
+      <button class="pm-btn" onclick="setEditMode('Cash',this)">💵 Cash</button>
+      <button class="pm-btn" onclick="setEditMode('GCash',this)">📱 GCash</button>
+      <button class="pm-btn" onclick="setEditMode('Maya',this)">💜 Maya</button>
+    </div>
+
+    <div id="editCashWrap" style="display:none;">
+      <label class="form-lbl">Cash Tendered (₱)</label>
+      <input id="editCashIn" class="form-inp" type="number" min="0" placeholder="0.00" oninput="calcEditChange()">
+      <div id="editChangeDsp" style="display:none;">
+        <div class="change-box" id="editChangeBox">
+          <span class="change-lbl" id="editChangeLbl">Change</span>
+          <span class="change-amt" id="editChangeAmt">₱0.00</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="btn-row" style="margin-top:16px;">
+      <button class="btn btn-ghost" onclick="closeOrderEditModal()">Cancel</button>
+      <button class="btn btn-success" style="flex:1;" onclick="saveOrderEdit()">Save Changes</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="payModal" onclick="if(event.target===this) closePayModal()">
+  <div class="modal-card">
+    <div class="card-hdr">
+      <h2 id="payModalTitle" style="font-size: 1.4rem; color: var(--pri-dk);">Mark as Done</h2>
+      <button class="btn btn-ghost" onclick="closePayModal()">✕</button>
+    </div>
+    <p id="payModalSummary" style="font-size:1.05rem; color:var(--txt-2); margin-bottom:18px;"></p>
+    <label class="form-lbl">How was it paid?</label>
+    <div class="pay-modes" id="payModalModes">
+      <button class="pm-btn" onclick="setPayModalMode('Cash',this)">💵 Cash</button>
+      <button class="pm-btn" onclick="setPayModalMode('GCash',this)">📱 GCash</button>
+      <button class="pm-btn" onclick="setPayModalMode('Maya',this)">💜 Maya</button>
+    </div>
+
+    <div id="payCashWrap" style="display:none;">
+      <label class="form-lbl">Cash Tendered (₱)</label>
+      <input id="payCashIn" class="form-inp" type="number" min="0" placeholder="0.00" oninput="calcPayChange()">
+      <div id="payChangeDsp" style="display:none;">
+        <div class="change-box" id="payChangeBox">
+          <span class="change-lbl" id="payChangeLbl">Change</span>
+          <span class="change-amt" id="payChangeAmt">₱0.00</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="btn-row" style="margin-top:16px;">
+      <button class="btn btn-ghost" onclick="closePayModal()">Cancel</button>
+      <button class="btn btn-success" style="flex:1;" onclick="confirmPayDone()">✅ Mark Done</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="summaryModal" onclick="if(event.target===this) closeSummaryModal()">
+  <div class="modal-card">
+    <div class="card-hdr">
+      <h2 style="font-size: 1.4rem; color: var(--pri-dk);">📊 Tonight's Sales</h2>
+      <button class="btn btn-ghost" onclick="closeSummaryModal()">✕</button>
+    </div>
+    <div class="summary-totals" id="summaryTotals"></div>
+    <div id="summaryList"></div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="profitModal" onclick="if(event.target===this) closeProfitModal()">
+  <div class="modal-card modal-wide">
+    <div class="card-hdr">
+      <h2 style="font-size: 1.4rem; color: var(--pri-dk);">💰 Profit</h2>
+      <button class="btn btn-ghost" onclick="closeProfitModal()">✕</button>
+    </div>
+
+    <div style="display:flex; align-items:center; gap:10px; margin-bottom:16px;">
+      <label class="form-lbl" style="margin:0;">Night</label>
+      <input id="profitDate" type="date" class="form-inp" style="margin:0; max-width:180px;" onchange="renderProfit()">
+    </div>
+
+    <div class="summary-totals" id="profitTotals"></div>
+
+    <div style="margin:16px 0; padding:14px; border:1px dashed var(--border); border-radius: var(--r-sm);">
+      <div style="font-size:0.8rem; font-weight:800; text-transform:uppercase; color:var(--txt-3); margin-bottom:8px;">Extra costs for this night</div>
+      <div id="nightCostList"></div>
+      <div style="display:flex; gap:10px; margin-top:10px;">
+        <input id="newNightLabel" class="form-inp" style="margin:0; flex:1;" placeholder="e.g. Ice, repair">
+        <input id="newNightAmount" class="form-inp" style="margin:0; max-width:120px;" type="number" min="0" step="0.01" placeholder="₱">
+        <button class="btn btn-primary" onclick="addNightCost()">Add</button>
+      </div>
+    </div>
+
+    <div id="profitList"></div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="backupModal" onclick="if(event.target===this) closeBackupModal()">
+  <div class="modal-card">
+    <div class="card-hdr">
+      <h2 style="font-size: 1.4rem; color: var(--pri-dk);">💾 Backup</h2>
+      <button class="btn btn-ghost" onclick="closeBackupModal()">✕</button>
+    </div>
+    <p style="color: var(--txt-2); margin-bottom: 16px;">Save all data (menu, orders, inventory, costs) to a file. Restore replaces the data on every device.</p>
+    <div class="btn-row">
+      <button class="btn btn-primary" style="flex:1" onclick="downloadBackup()">⬇ Download backup</button>
+      <button class="btn btn-ghost" style="flex:1" onclick="document.getElementById('restoreFile').click()">⬆ Restore from file</button>
+    </div>
+    <input type="file" id="restoreFile" accept=".json,application/json" style="display:none" onchange="restoreBackup(this)">
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<!-- Cloud sync: settings live in config.js. Without them the app runs local-only, like before. -->
+<script src="config.js"></script>
+<script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-database-compat.js"></script>
+<script>
+  /* =============================================
+     STATE & DATA
+  ============================================= */
+  let cart = [];
+  let log  = [];
+  let inventory = []; // unified consumables (food + containers/cutlery) — see ib_inventory below
+  let fixedCosts = [];  // recurring nightly overhead defaults — ib_fixedcosts
+  let nightCosts = {};  // per-date one-off overhead — ib_nightcosts
+  const DEFAULT_LOW_AT = 50; // fallback per-item low-stock threshold
+  let payMode = 'Unpaid';
+  let readyMinutes = 10;
+  let editOrderId = null;
+  let editItems = [];
+  let editPayMode = 'Unpaid';
+  let editStatus = 'pending';
+  let logFilter = 'pending';
+  let payModalId = null;
+  let payModalMode = null;
+  let editReadyMinutes = 10;
+  let editReadyDirty = false;
+
+  // Default Menu Data
+  let menuData = [
+    { name: "🥟 Samosa", items: [{name: "Vegetable Samosa", price: 50}, {name: "Beef Samosa", price: 70}, {name: "Chicken Samosa", price: 60}] },
+    { name: "🌿 Enoki Roll", items: [{name: "Beef Enoki Roll", price: 80}, {name: "Pork Enoki Roll", price: 70}] },
+    { name: "🍗 Wings", items: [{name: "Salted Egg", price: 150}, {name: "Soy Garlic", price: 150}, {name: "BBQ Honey", price: 150}] },
+    { name: "🍬 Tanghulu", items: [{name: "Mixed Tanghulu", price: 60}, {name: "Strawberry Tanghulu", price: 50}] },
+    { name: "🍚 Biryani", items: [{name: "Chicken Biryani", price: 210}, {name: "Beef Biryani", price: 230}, {name: "Chicken Cabsa", price: 220}] },
+    { name: "🥔 Potato Spud", items: [{name: "Ham and Bacon", price: 170}, {name: "Chili Con Carne", price: 170}] }
+  ];
+  const DEFAULT_MENU = JSON.stringify(menuData);
+  let activeCatIdx = 0;      // keep the selected menu tab when the menu re-renders
+  let syncedOrders = new Map(); // order key -> canon() of the last version saved/received
+
+  /* =============================================
+     CLOUD SYNC (Firebase Realtime Database)
+
+     - localStorage stays as a local cache: the app opens fast and still
+       works offline.
+     - Every change also goes into an outbox (in localStorage) and is sent
+       to Firebase. The outbox survives reloads, so changes made offline
+       are sent the next time the app is online.
+     - Orders are saved one per key (orders/<key>), so two devices logging
+       orders at the same time never overwrite each other.
+     - Stock changes from sales are server-side increments, so they add up
+       correctly across devices.
+     - Menu, inventory list, and costs are saved as whole lists
+       (last save wins). These are edited rarely, usually by one person.
+  ============================================= */
+  function cache(key, value) {
+    try { localStorage.setItem(key, JSON.stringify(value)); }
+    catch (e) { console.warn('Could not write local cache', key, e); }
+  }
+
+  // JSON with sorted keys, so two copies of the same data compare equal.
+  function canon(v) {
+    if (Array.isArray(v)) return '[' + v.map(canon).join(',') + ']';
+    if (v && typeof v === 'object') {
+      return '{' + Object.keys(v).filter(k => v[k] !== undefined).sort()
+        .map(k => JSON.stringify(k) + ':' + canon(v[k])).join(',') + '}';
+    }
+    return JSON.stringify(v === undefined ? null : v);
+  }
+
+  // Firebase stores arrays as objects and drops empty ones. Turn them back into arrays.
+  function toArray(v) {
+    if (Array.isArray(v)) return v.filter(x => x != null);
+    if (v && typeof v === 'object') {
+      return Object.keys(v).sort((a, b) => Number(a) - Number(b)).map(k => v[k]).filter(x => x != null);
+    }
+    return [];
+  }
+
+  function newKey() {
+    return 'o' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+  }
+
+  function findOrder(key) {
+    return log.find(x => x.key === key);
+  }
+
+  function sortOrders(list) {
+    return list.sort((a, b) => (a.id - b.id)
+      || String(a.createdAtIso).localeCompare(String(b.createdAtIso))
+      || String(a.key).localeCompare(String(b.key)));
+  }
+
+  const Sync = (() => {
+    const cfg = window.POS_CONFIG || {};
+    const fbConfig = Object.fromEntries(Object.entries(cfg.firebase || {}).filter(([, v]) => v));
+    const configured = !!fbConfig.databaseURL;
+    const ROOT = String(cfg.dbRoot || 'pos').replace(/^\/+|\/+$/g, '') || 'pos';
+    const OUTBOX_KEY = 'ib_outbox';
+    const READY_KEY = 'ib_synced';
+    const readyStamp = (fbConfig.databaseURL || '') + '|' + ROOT;
+    let root = null;
+    let connected = false, everConnected = false, error = '';
+    let isReady = false;
+    let loaded = false; // all cloud data received in this session
+    try { isReady = localStorage.getItem(READY_KEY) === readyStamp; } catch (e) {}
+
+    function loadOutbox() {
+      try { const o = JSON.parse(localStorage.getItem(OUTBOX_KEY)); return Array.isArray(o) ? o : []; }
+      catch (e) { return []; }
+    }
+    function saveOutbox(list) {
+      try { localStorage.setItem(OUTBOX_KEY, JSON.stringify(list)); } catch (e) {}
+    }
+    function dropFromOutbox(id) {
+      saveOutbox(loadOutbox().filter(o => o.id !== id));
+    }
+
+    function renderStatus() {
+      const pill = document.getElementById('syncStatus');
+      const text = document.getElementById('syncText');
+      if (!pill || !text) return;
+      const waiting = loadOutbox().length;
+      let label, cls, title = '';
+      if (!configured) {
+        label = 'Local only'; cls = 'local';
+        title = 'Cloud sync is not set up (config.js). Data stays in this browser.';
+      } else if (error) {
+        label = 'Sync error'; cls = 'err'; title = error;
+      } else if (!root) {
+        label = waiting ? `Offline · ${waiting} to sync` : 'Offline'; cls = 'off';
+        title = 'Could not load the cloud library. Changes are kept and sent later.';
+      } else if (!connected) {
+        label = everConnected ? (waiting ? `Offline · ${waiting} to sync` : 'Offline') : 'Connecting…';
+        cls = everConnected ? 'off' : 'busy';
+        title = 'Changes are kept on this device and sent when back online.';
+      } else if (!loaded) {
+        label = 'Loading…'; cls = 'busy';
+      } else if (waiting) {
+        label = 'Saving…'; cls = 'busy';
+      } else {
+        label = 'Synced'; cls = 'ok'; title = 'All changes are saved to the cloud.';
+      }
+      pill.className = 'sync-pill sync-' + cls;
+      pill.title = title;
+      text.textContent = label;
+    }
+
+    function send(op) {
+      if (!root) return;
+      root.update(op.u).then(() => {
+        dropFromOutbox(op.id);
+        renderStatus();
+      }).catch(err => {
+        // Rejected by the server (usually the database rules). Drop it so it doesn't retry forever.
+        console.error('Cloud save failed', err, op);
+        error = (err && err.message) || String(err);
+        dropFromOutbox(op.id);
+        renderStatus();
+        toast('⚠ Cloud save failed — check the database rules', '#C62828');
+      });
+    }
+
+    // updates: { 'path/under/root': value }. null deletes.
+    function write(updates) {
+      if (!configured) return;
+      const u = JSON.parse(JSON.stringify(updates)); // Firebase rejects undefined values
+      if (!Object.keys(u).length) return;
+      const op = { id: newKey(), u };
+      const list = loadOutbox();
+      list.push(op);
+      saveOutbox(list);
+      send(op);
+      renderStatus();
+    }
+
+    function increment(n) {
+      return { '.sv': { increment: n } }; // same as firebase.database.ServerValue.increment(n)
+    }
+
+    function attach(handlers) {
+      const keys = ['menu', 'inventory', 'fixedcosts', 'nightcosts', 'orders'];
+      const seen = new Set();
+      keys.forEach(k => root.child(k).on('value', snap => {
+        try { handlers[k](snap.val()); }
+        catch (e) { console.error('Could not apply cloud update for', k, e); }
+        if (!seen.has(k)) {
+          seen.add(k);
+          if (seen.size === keys.length) {
+            loaded = true;
+            isReady = true;
+            try { localStorage.setItem(READY_KEY, readyStamp); } catch (e) {}
+            renderStatus();
+          }
+        }
+      }, err => {
+        error = (err && err.message) || String(err);
+        renderStatus();
+      }));
+    }
+
+    function start(handlers) {
+      renderStatus();
+      if (!configured || !window.firebase) return;
+      try {
+        const app = firebase.initializeApp(fbConfig);
+        const db = app.database();
+        root = db.ref(ROOT);
+        db.ref('.info/connected').on('value', s => {
+          connected = !!s.val();
+          if (connected) everConnected = true;
+          renderStatus();
+        });
+      } catch (e) {
+        console.error(e);
+        error = e.message || String(e);
+        root = null;
+        renderStatus();
+        return;
+      }
+      // Send changes made offline or before the last reload.
+      loadOutbox().forEach(send);
+      // The first browser to open an empty database uploads its data once.
+      root.child('meta/createdAt').transaction(cur => (cur ? undefined : Date.now()), (err, committed) => {
+        if (err) {
+          error = err.message || String(err);
+          renderStatus();
+          return;
+        }
+        if (committed) handlers.seed();
+        attach(handlers);
+      }, false);
+      renderStatus();
+    }
+
+    return {
+      configured,
+      start, write, increment, renderStatus,
+      // False only on a browser that has never loaded the cloud data yet.
+      ready: () => !configured || isReady
+    };
+  })();
+
+  /* ---- Re-render after cloud updates without wiping a field someone is typing in ---- */
+  function isOpen(id) {
+    const el = document.getElementById(id);
+    return !!el && el.classList.contains('open');
+  }
+  function editingIn(id) {
+    const el = document.getElementById(id), a = document.activeElement;
+    return !!el && !!a && el.contains(a) && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName);
+  }
+  const pendingRenders = new Map(); // render fn -> container id
+  function renderSafely(id, fn) {
+    if (editingIn(id)) pendingRenders.set(fn, id); else fn();
+  }
+  document.addEventListener('focusout', () => setTimeout(() => {
+    pendingRenders.forEach((id, fn) => {
+      if (!editingIn(id)) { pendingRenders.delete(fn); fn(); }
+    });
+  }, 0));
+
+  function requireSynced() {
+    if (Sync.ready()) return true;
+    toast('Loading data from the cloud… try again in a moment', '#C62828');
+    return false;
+  }
+
+  // Called by Sync with the latest cloud data.
+  const remote = {
+    seed() {
+      const u = { menu: menuData, inventory, fixedcosts: fixedCosts, nightcosts: nightCosts };
+      log.forEach(e => { u['orders/' + e.key] = e; });
+      Sync.write(u);
+    },
+    menu(v) {
+      const prev = menuData;
+      menuData = v;
+      normalizeMenuData();
+      if (canon(menuData) === canon(prev)) { menuData = prev; return; }
+      cache('ib_menu', menuData);
+      buildUI();
+      if (isOpen('menuModal')) renderSafely('menuModal', () => {
+        const sel = document.getElementById('editCatSelect');
+        const cur = sel.value;
+        refreshCategorySelect();
+        if (menuData[cur]) sel.value = cur;
+        renderMenuEditorItems();
+      });
+    },
+    inventory(v) {
+      const next = toArray(v).filter(s => s && typeof s === 'object' && s.name).map(normalizeInventoryItem);
+      if (canon(next) === canon(inventory)) return;
+      inventory = next;
+      cache('ib_inventory', inventory);
+      renderLowStockBanner();
+      renderSafely('inventoryModal', renderInventoryList);
+      if (isOpen('menuModal')) renderSafely('menuModal', renderMenuEditorItems);
+      if (isOpen('profitModal')) renderSafely('profitModal', renderProfit);
+    },
+    fixedcosts(v) {
+      const next = toArray(v).map(c => ({ label: String(c.label || ''), amount: Number(c.amount) || 0 }));
+      if (canon(next) === canon(fixedCosts)) return;
+      fixedCosts = next;
+      cache('ib_fixedcosts', fixedCosts);
+      renderSafely('inventoryModal', renderFixedCostsEditor);
+      if (isOpen('profitModal')) renderSafely('profitModal', renderProfit);
+    },
+    nightcosts(v) {
+      const next = {};
+      if (v && typeof v === 'object') Object.keys(v).forEach(d => {
+        const list = toArray(v[d]).map(c => ({ label: String(c.label || ''), amount: Number(c.amount) || 0 }));
+        if (list.length) next[d] = list;
+      });
+      if (canon(next) === canon(nightCosts)) return;
+      nightCosts = next;
+      cache('ib_nightcosts', nightCosts);
+      if (isOpen('profitModal')) renderSafely('profitModal', renderProfit);
+    },
+    orders(v) {
+      const raw = (v && typeof v === 'object') ? v : {};
+      const next = sortOrders(Object.keys(raw)
+        .filter(k => raw[k] && typeof raw[k] === 'object')
+        .map(k => normalizeEntry({ ...raw[k], key: k })));
+      syncedOrders = new Map(next.map(e => [e.key, canon(e)]));
+      if (canon(next) === canon(log)) return;
+      log = next;
+      cache('ib_log', log);
+      rebuildLog();
+      refreshStats();
+      if (isOpen('summaryModal')) renderSalesSummary();
+      if (isOpen('profitModal')) renderSafely('profitModal', renderProfit);
+    }
+  };
+
+  // Read saved data. get(key) returns a JSON string (localStorage) or an
+  // already-parsed value (backup file). Returns true if ib_supplies was migrated.
+  function loadData(get) {
+    const read = key => {
+      try { const v = get(key); return typeof v === 'string' ? JSON.parse(v) : v; }
+      catch (e) { return null; }
+    };
+    let inventoryMigrated = false;
+
+    const savedMenu = read('ib_menu');
+    if (savedMenu) menuData = savedMenu;
+
+    const savedLog = read('ib_log');
+    if (savedLog) log = toArray(savedLog);
+
+    const savedInventory = read('ib_inventory');
+    if (savedInventory) {
+      inventory = toArray(savedInventory);
+    } else {
+      // One-time migration from the retired ib_supplies (containers only,
+      // no cost). ib_supplies is left in place as a backup for rollback.
+      const savedSupplies = read('ib_supplies');
+      if (savedSupplies) {
+        inventory = toArray(savedSupplies).map(s => ({
+          name: s.name, kind: 'container', unit: 'pc',
+          unitCost: 0, stock: Number(s.stock) || 0, lowAt: DEFAULT_LOW_AT
+        }));
+        inventoryMigrated = true;
+      }
+    }
+
+    const savedFixed = read('ib_fixedcosts');
+    if (savedFixed) fixedCosts = savedFixed;
+    const savedNight = read('ib_nightcosts');
+    if (savedNight) nightCosts = savedNight;
+
+    normalizeMenuData();
+    inventory = inventory.filter(s => s && typeof s === 'object').map(normalizeInventoryItem);
+    fixedCosts = toArray(fixedCosts).map(c => ({ label: String(c.label || ''), amount: Number(c.amount) || 0 }));
+    if (nightCosts === null || typeof nightCosts !== 'object' || Array.isArray(nightCosts)) {
+      nightCosts = {};
+    } else {
+      // Normalize each date's entries symmetrically with fixedCosts, so a hand-corrupted
+      // ib_nightcosts can't make nightOverhead() throw or render a non-numeric amount.
+      Object.keys(nightCosts).forEach(d => {
+        nightCosts[d] = toArray(nightCosts[d])
+          .map(c => ({ label: String(c.label || ''), amount: Number(c.amount) || 0 }));
+      });
+    }
+    log = sortOrders(log.filter(e => e && typeof e === 'object').map(normalizeEntry));
+    return inventoryMigrated;
+  }
+
+  /* =============================================
+     INIT
+  ============================================= */
+  (function init() {
+    const inventoryMigrated = loadData(key => localStorage.getItem(key));
+    // Persist only when we migrated from ib_supplies; otherwise avoid overwriting
+    // a corrupt-but-recoverable ib_inventory with []. Local cache only: the cloud
+    // gets it through the first-run upload.
+    if (inventoryMigrated) cache('ib_inventory', inventory);
+    syncedOrders = new Map(log.map(e => [e.key, canon(e)]));
+
+    buildUI();
+    rebuildLog();
+    refreshStats();
+    renderLowStockBanner();
+    renderInventoryList();
+    renderFixedCostsEditor();
+    updateReadyPreview();
+    Sync.start(remote);
+  })();
+
+  function esc(value) {
+    return String(value ?? '').replace(/[&<>"']/g, ch => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[ch]));
+  }
+
+  function csvCell(value) {
+    const text = String(value ?? '');
+    return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+  }
+
+  function orderTotal(items) {
+    return (items || []).reduce((s, i) => s + (Number(i.price) || 0) * (Number(i.qty) || 0), 0);
+  }
+
+  function orderItemCount(entry) {
+    return (entry.items || []).reduce((s, i) => s + (Number(i.qty) || 0), 0);
+  }
+
+  function isPaid(entry) {
+    return entry && entry.payMode && entry.payMode !== 'Unpaid';
+  }
+
+  function isCompletedSale(entry) {
+    return entry && entry.status === 'done' && isPaid(entry);
+  }
+
+  // Roll up a set of orders into per-item totals, ranked by quantity sold.
+  // Shared by the stat cards (Best Seller) and the Sales Summary dashboard so
+  // their numbers always agree.
+  function salesByItem(entries) {
+    const map = {};
+    (entries || []).forEach(e => (e.items || []).forEach(i => {
+      const name = i.name;
+      if (!name) return;
+      if (!map[name]) map[name] = { name, qty: 0, revenue: 0 };
+      const qty = Number(i.qty) || 0;
+      map[name].qty += qty;
+      map[name].revenue += (Number(i.price) || 0) * qty;
+    }));
+    return Object.values(map).sort((a, b) => b.qty - a.qty || a.name.localeCompare(b.name));
+  }
+
+  // Local calendar date (YYYY-MM-DD) an order belongs to.
+  function entryDate(entry) {
+    if (!entry || !entry.createdAtIso) return '';
+    const d = new Date(entry.createdAtIso);
+    if (isNaN(d)) return '';
+    const mm = String(d.getMonth() + 1).padStart(2, '0');
+    const dd = String(d.getDate()).padStart(2, '0');
+    return `${d.getFullYear()}-${mm}-${dd}`;
+  }
+
+  // Make-cost of ONE unit of a dish: sum over its recipe of qty * inventory unitCost.
+  // Missing / renamed inventory contributes 0.
+  function itemUnitCost(menuItemName) {
+    const mi = findMenuItem(menuItemName);
+    const recipe = (mi && mi.recipe) || [];
+    return recipe.reduce((s, r) => {
+      const inv = inventory.find(x => x.name === r.name);
+      return s + (inv ? inv.unitCost * (Number(r.qty) || 0) : 0);
+    }, 0);
+  }
+
+  function nightOverhead(dateStr) {
+    const fixed = fixedCosts.reduce((s, c) => s + (Number(c.amount) || 0), 0);
+    const extra = (nightCosts[dateStr] || []).reduce((s, c) => s + (Number(c.amount) || 0), 0);
+    return fixed + extra;
+  }
+
+  // Full profit breakdown for one calendar date over completed sales.
+  function profitForDate(dateStr) {
+    const entries = log.filter(e => isCompletedSale(e) && entryDate(e) === dateStr);
+    const revenue = entries.reduce((s, e) => s + (Number(e.total) || 0), 0);
+    const ranked = salesByItem(entries).map(r => {
+      const cost = itemUnitCost(r.name) * r.qty;
+      const profit = r.revenue - cost;
+      const margin = r.revenue ? profit / r.revenue : 0;
+      return { name: r.name, qty: r.qty, revenue: r.revenue, cost, profit, margin };
+    });
+    const cogs = ranked.reduce((s, r) => s + r.cost, 0);
+    const fixed = nightOverhead(dateStr);
+    return { revenue, cogs, fixed, net: revenue - cogs - fixed, rows: ranked };
+  }
+
+  function normalizeEntry(entry) {
+    const items = Array.isArray(entry.items) ? entry.items.map(i => ({
+      name: String(i.name || ''),
+      price: Number(i.price) || 0,
+      qty: Number(i.qty) || 0
+    })).filter(i => i.name && i.qty > 0) : [];
+    const legacyDone = entry.status ? entry.status === 'done' : true;
+    // Legacy entries (logged before supply tracking existed) have no known
+    // inventoryUsed — default to [] rather than guessing from the current
+    // recipe, since the recipe may have changed since they were logged.
+    // Migrate legacy suppliesUsed [{supplyName,qty}] -> inventoryUsed [{name,qty}].
+    const rawUsed = Array.isArray(entry.inventoryUsed) ? entry.inventoryUsed
+                  : Array.isArray(entry.suppliesUsed) ? entry.suppliesUsed
+                  : [];
+    const inventoryUsed = rawUsed.map(u => ({
+      name: String(u.name || u.supplyName || ''),
+      qty: Number(u.qty) || 0
+    })).filter(u => u.name && u.qty > 0);
+
+    const key = (typeof entry.key === 'string' && /^[A-Za-z0-9_-]+$/.test(entry.key))
+      ? entry.key
+      : 'o' + (Number(entry.id) || 0); // orders from before cloud sync
+
+    return {
+      ...entry,
+      key,
+      id: Number(entry.id) || 0,
+      orderNo: entry.orderNo,
+      customerName: String(entry.customerName || ''),
+      ts: entry.ts || '',
+      createdAtIso: entry.createdAtIso || '',
+      etaMinutes: Number(entry.etaMinutes) || 10,
+      readyAtIso: entry.readyAtIso || '',
+      items,
+      total: Number(entry.total) || orderTotal(items),
+      payMode: entry.payMode || (legacyDone ? 'Cash' : 'Unpaid'),
+      tendered: Number(entry.tendered) || 0,
+      notes: String(entry.notes || ''),
+      status: legacyDone ? 'done' : 'pending',
+      inventoryUsed
+    };
+  }
+
+  // Saves locally, then sends only the orders that changed (or were deleted)
+  // since the last save/cloud update. Other devices' orders are never touched.
+  function saveLog() {
+    const changes = {};
+    const live = new Set();
+    log.forEach(e => {
+      if (!e.key) e.key = newKey();
+      live.add(e.key);
+      const c = canon(e);
+      if (syncedOrders.get(e.key) !== c) {
+        changes['orders/' + e.key] = e;
+        syncedOrders.set(e.key, c);
+      }
+    });
+    syncedOrders.forEach((_, k) => {
+      if (!live.has(k)) { changes['orders/' + k] = null; syncedOrders.delete(k); }
+    });
+    cache('ib_log', log);
+    Sync.write(changes);
+  }
+
+  /* =============================================
+     UNIFIED INVENTORY (food + containers/cutlery)
+
+     Design choice: stock decrements at logSale() time (when the order is
+     placed), not when it's later marked Done. Containers/cutlery are
+     physically used to pack the order right away, before payment is
+     collected — "Done" only tracks payment/completion, not packing. Each
+     log entry snapshots exactly what it consumed in `inventoryUsed` (computed
+     from the recipe at log time), so delLog()/saveOrderEdit() can restore or
+     re-apply the *original* consumption even if the recipe is edited later.
+  ============================================= */
+  function normalizeMenuData() {
+    // Firebase drops empty arrays (a category with no items comes back without `items`).
+    menuData = toArray(menuData).filter(c => c && typeof c === 'object');
+    menuData.forEach(cat => {
+      cat.name = String(cat.name || '');
+      cat.items = toArray(cat.items).filter(i => i && typeof i === 'object');
+      cat.items.forEach(item => {
+        // Migrate legacy `supplies` recipe [{supplyName,qty}] -> `recipe` [{name,qty}].
+        if (item.recipe == null && Array.isArray(item.supplies)) {
+          item.recipe = item.supplies.map(r => ({ name: String(r.supplyName || r.name || ''), qty: Number(r.qty) || 0 }))
+                                     .filter(r => r.name && r.qty > 0);
+        }
+        item.recipe = toArray(item.recipe).filter(r => r && r.name);
+        delete item.supplies;
+      });
+    });
+  }
+
+  function normalizeInventoryItem(s) {
+    const kind = s.kind === 'food' ? 'food' : 'container';
+    return {
+      name: String(s.name || ''),
+      kind,
+      unit: String(s.unit || (kind === 'container' ? 'pc' : '')),
+      unitCost: Number(s.unitCost) || 0,
+      stock: Number(s.stock) || 0,
+      lowAt: (s.lowAt === undefined || s.lowAt === null) ? DEFAULT_LOW_AT : Number(s.lowAt) || 0
+    };
+  }
+
+  function saveInventory() {
+    cache('ib_inventory', inventory);
+    Sync.write({ inventory });
+    renderLowStockBanner();
+    renderInventoryList();
+  }
+
+  // Save one field of one item, so edits on two devices don't overwrite each other.
+  function saveInventoryField(idx, field) {
+    cache('ib_inventory', inventory);
+    Sync.write({ [`inventory/${idx}/${field}`]: inventory[idx][field] });
+    renderLowStockBanner();
+    renderInventoryList();
+  }
+
+  // Add/subtract stock as server-side increments, so sales on two devices add up.
+  function changeStock(deltas) {
+    const updates = {};
+    deltas.forEach(({ idx, delta }) => {
+      if (!inventory[idx] || !delta) return;
+      inventory[idx].stock += delta;
+      updates[`inventory/${idx}/stock`] = Sync.increment(delta);
+    });
+    if (!Object.keys(updates).length) return;
+    cache('ib_inventory', inventory);
+    Sync.write(updates);
+    renderLowStockBanner();
+    renderInventoryList();
+  }
+
+  function saveFixedCosts() {
+    cache('ib_fixedcosts', fixedCosts);
+    Sync.write({ fixedcosts: fixedCosts });
+    renderFixedCostsEditor();
+  }
+
+  function saveNightCosts() {
+    cache('ib_nightcosts', nightCosts);
+    Sync.write({ nightcosts: nightCosts });
+  }
+
+  function renderFixedCostsEditor() {
+    const el = document.getElementById('fixedCostsList');
+    if (!el) return;
+    if (!fixedCosts.length) {
+      el.innerHTML = '<div class="cart-empty">No recurring nightly costs yet. Add rent, gas, labor below.</div>';
+      return;
+    }
+    const body = fixedCosts.map((c, i) => `
+      <tr>
+        <td><input type="text" value="${esc(c.label)}" onchange="updateFixedCost(${i}, 'label', this.value)" placeholder="e.g. Stall Rent"></td>
+        <td><input type="number" min="0" step="0.01" value="${c.amount}" onchange="updateFixedCost(${i}, 'amount', this.value)" title="₱ per night"></td>
+        <td class="acts"><button class="crud-btn btn-red" onclick="deleteFixedCost(${i})" title="Delete">✕</button></td>
+      </tr>`).join('');
+    el.innerHTML = `
+      <div class="tbl-wrap">
+        <table class="inv-tbl">
+          <thead>
+            <tr>
+              <th>Cost</th>
+              <th class="num">₱ / night</th>
+              <th class="act-col"></th>
+            </tr>
+          </thead>
+          <tbody>${body}</tbody>
+        </table>
+      </div>`;
+  }
+
+  function addFixedCost() {
+    const labelIn = document.getElementById('newFixedLabel');
+    const amtIn = document.getElementById('newFixedAmount');
+    const label = labelIn.value.trim();
+    const amount = parseFloat(amtIn.value) || 0;
+    if (!label) return toast('Enter a cost label', '#C62828');
+    fixedCosts.push({ label, amount });
+    saveFixedCosts();
+    labelIn.value = ''; amtIn.value = '';
+    toast('Fixed cost added');
+  }
+
+  function updateFixedCost(idx, field, val) {
+    const c = fixedCosts[idx];
+    if (!c) return;
+    if (field === 'amount') c.amount = parseFloat(val) || 0;
+    else {
+      const label = String(val).trim();
+      if (!label) { renderFixedCostsEditor(); return toast('Label cannot be empty', '#C62828'); }
+      c.label = label;
+    }
+    saveFixedCosts();
+  }
+
+  function deleteFixedCost(idx) {
+    if (!fixedCosts[idx]) return;
+    fixedCosts.splice(idx, 1);
+    saveFixedCosts();
+  }
+
+  function findMenuItem(name) {
+    for (const cat of menuData) {
+      const found = (cat.items || []).find(i => i.name === name);
+      if (found) return found;
+    }
+    return null;
+  }
+
+  // Aggregate the inventory (food + containers) consumed by a set of order
+  // items, using each menu item's current recipe.
+  function computeInventoryUsed(items) {
+    const usage = {};
+    (items || []).forEach(orderItem => {
+      const menuItem = findMenuItem(orderItem.name);
+      const recipe = (menuItem && menuItem.recipe) || [];
+      const qty = Number(orderItem.qty) || 0;
+      recipe.forEach(r => {
+        if (!r.name || !r.qty || !qty) return;
+        usage[r.name] = (usage[r.name] || 0) + r.qty * qty;
+      });
+    });
+    return Object.entries(usage).map(([name, qty]) => ({ name, qty }));
+  }
+
+  function consumeInventory(usageList) {
+    if (!usageList || !usageList.length) return;
+    changeStock(usageList.map(u => ({ idx: inventory.findIndex(s => s.name === u.name), delta: -u.qty })));
+  }
+
+  function restoreInventory(usageList) {
+    if (!usageList || !usageList.length) return;
+    changeStock(usageList.map(u => ({ idx: inventory.findIndex(s => s.name === u.name), delta: u.qty })));
+  }
+
+  function renderLowStockBanner() {
+    const el = document.getElementById('lowStockBanner');
+    if (!el) return;
+    const low = inventory.filter(s => s.stock < s.lowAt);
+    if (!low.length) { el.style.display = 'none'; el.innerHTML = ''; return; }
+    el.style.display = 'block';
+    el.innerHTML = `
+      <div style="background: var(--red-lt); border: 2px solid var(--red); color: var(--red); border-radius: var(--r-sm); padding: 14px 16px; margin-bottom: 20px; font-weight: 800;">
+        ⚠ Low stock — restock/prep soon: ${low.map(s => `${esc(s.name)} (${s.stock})`).join(', ')}
+      </div>`;
+  }
+
+  function openInventoryModal() {
+    if (!requireSynced()) return;
+    renderInventoryList();
+    document.getElementById('inventoryModal').classList.add('open');
+  }
+
+  function closeInventoryModal() {
+    document.getElementById('inventoryModal').classList.remove('open');
+  }
+
+  function renderInventoryList() {
+    const container = document.getElementById('inventoryList');
+    if (!container) return;
+    if (!inventory.length) {
+      container.innerHTML = '<div class="cart-empty">No inventory items yet. Add one below.</div>';
+      return;
+    }
+    const groups = [
+      { kind: 'food', label: '🥘 Food Ingredients' },
+      { kind: 'container', label: '📦 Containers / Cutlery' }
+    ];
+    container.innerHTML = groups.map(g => {
+      const rows = inventory
+        .map((s, i) => ({ s, i }))
+        .filter(x => x.s.kind === g.kind);
+      if (!rows.length) return '';
+      const body = rows.map(({ s, i }) => {
+        const low = s.stock < s.lowAt;
+        return `
+        <tr class="${low ? 'low' : ''}">
+          <td><input type="text" value="${esc(s.name)}" onchange="updateInventoryItem(${i}, 'name', this.value)"></td>
+          <td><input type="text" value="${esc(s.unit)}" onchange="updateInventoryItem(${i}, 'unit', this.value)" title="unit"></td>
+          <td><input type="number" min="0" step="0.01" value="${s.unitCost}" onchange="updateInventoryItem(${i}, 'unitCost', this.value)" title="cost per unit (₱)"></td>
+          <td><input type="number" value="${s.stock}" onchange="updateInventoryItem(${i}, 'stock', this.value)" title="stock"></td>
+          <td><input type="number" min="0" value="${s.lowAt}" onchange="updateInventoryItem(${i}, 'lowAt', this.value)" title="low-stock threshold"></td>
+          <td class="acts">
+            <button class="crud-btn btn-ghost" onclick="adjustInventoryStock(${i})" title="Adjust stock">±</button>
+            <button class="crud-btn btn-red" onclick="deleteInventoryItem(${i})" title="Delete">✕</button>
+          </td>
+        </tr>`;
+      }).join('');
+      return `
+        <div class="inv-group-label">${g.label}</div>
+        <div class="tbl-wrap">
+          <table class="inv-tbl">
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th class="unit-col">Unit</th>
+                <th class="num">₱ / unit</th>
+                <th class="num">Stock</th>
+                <th class="num">Low at</th>
+                <th class="act-col"></th>
+              </tr>
+            </thead>
+            <tbody>${body}</tbody>
+          </table>
+        </div>`;
+    }).join('');
+  }
+
+  function addInventoryItem() {
+    const kind = document.getElementById('newInvKind').value === 'food' ? 'food' : 'container';
+    const name = document.getElementById('newInvName').value.trim();
+    const unit = document.getElementById('newInvUnit').value.trim() || (kind === 'container' ? 'pc' : '');
+    const unitCost = parseFloat(document.getElementById('newInvUnitCost').value) || 0;
+    const stock = parseFloat(document.getElementById('newInvStock').value) || 0;
+    const lowAtRaw = document.getElementById('newInvLowAt').value;
+    const lowAt = lowAtRaw === '' ? DEFAULT_LOW_AT : (parseFloat(lowAtRaw) || 0);
+    if (!name) return toast('Enter an item name', '#C62828');
+    if (inventory.some(s => s.name === name)) return toast('An item with that name already exists', '#C62828');
+
+    inventory.push({ name, kind, unit, unitCost, stock, lowAt });
+    saveInventory();
+    ['newInvName', 'newInvUnit', 'newInvUnitCost', 'newInvStock', 'newInvLowAt'].forEach(id => document.getElementById(id).value = '');
+    toast('Inventory Item Added');
+  }
+
+  function updateInventoryItem(idx, field, val) {
+    const item = inventory[idx];
+    if (!item) return;
+    if (field === 'stock' || field === 'unitCost' || field === 'lowAt') {
+      item[field] = parseFloat(val) || 0;
+    } else if (field === 'unit') {
+      item.unit = String(val).trim();
+    } else if (field === 'kind') {
+      item.kind = val === 'food' ? 'food' : 'container';
+    } else { // name
+      const newName = String(val).trim();
+      if (!newName) { renderInventoryList(); return toast('Name cannot be empty', '#C62828'); }
+      const oldName = item.name;
+      if (newName !== oldName && inventory.some((s, i) => i !== idx && s.name === newName)) {
+        renderInventoryList();
+        return toast('An item with that name already exists', '#C62828');
+      }
+      item.name = newName;
+      // Inventory is matched by name — cascade a rename into every recipe.
+      if (oldName !== newName) {
+        menuData.forEach(cat => (cat.items || []).forEach(mi => {
+          (mi.recipe || []).forEach(r => { if (r.name === oldName) r.name = newName; });
+        }));
+        saveMenuData();
+      }
+    }
+    if (field === 'name') saveInventory(); else saveInventoryField(idx, field);
+  }
+
+  function deleteInventoryItem(idx) {
+    const s = inventory[idx];
+    if (!s) return;
+    if (!confirm(`Delete inventory item "${s.name}"? Menu items assigned to it will keep the reference but it will no longer track stock.`)) return;
+    inventory.splice(idx, 1);
+    saveInventory();
+  }
+
+  function adjustInventoryStock(idx) {
+    const s = inventory[idx];
+    if (!s) return;
+    const delta = prompt(`Adjust stock for "${s.name}" (current: ${s.stock}).\nEnter amount to add, or a negative number to subtract:`, '');
+    if (delta === null) return;
+    const n = parseInt(delta, 10);
+    if (!n) return toast('Enter a non-zero number', '#C62828');
+    changeStock([{ idx, delta: n }]);
+    toast(`Stock updated: ${s.name} → ${s.stock}`);
+  }
+
+  function inventoryOptionsHtml() {
+    if (!inventory.length) return '<option value="">No inventory yet — add one in 📦 Inventory</option>';
+    const opt = kind => inventory.filter(s => s.kind === kind)
+      .map(s => `<option value="${esc(s.name)}">${esc(s.name)}${s.unit ? ' (' + esc(s.unit) + ')' : ''}</option>`).join('');
+    const food = opt('food'), cont = opt('container');
+    return `${food ? `<optgroup label="Food">${food}</optgroup>` : ''}${cont ? `<optgroup label="Containers">${cont}</optgroup>` : ''}`;
+  }
+
+  function renderItemRecipeChips(catIdx, i, item) {
+    const list = item.recipe || [];
+    if (!list.length) return '<span style="font-size:0.85rem; color: var(--txt-3);">No ingredients/containers assigned yet.</span>';
+    return list.map((r, ri) => `
+      <span class="badge" style="background:var(--bg-soft); color:var(--txt-2); display:inline-flex; align-items:center; gap:6px;">
+        ${esc(r.name)} ×${r.qty}
+        <button onclick="removeItemRecipe(${catIdx}, ${i}, ${ri})" style="border:none; background:none; cursor:pointer; font-weight:800; color:var(--red);">✕</button>
+      </span>
+    `).join('');
+  }
+
+  function addItemRecipe(catIdx, i) {
+    const sel = document.getElementById(`recipeItemSelect_${catIdx}_${i}`);
+    const qtyIn = document.getElementById(`recipeQty_${catIdx}_${i}`);
+    const name = sel.value;
+    const qty = parseInt(qtyIn.value, 10) || 0;
+    if (!name) return toast('Add an inventory item first (📦 Inventory)', '#C62828');
+    if (qty <= 0) return toast('Enter a quantity of at least 1', '#C62828');
+
+    const item = menuData[catIdx].items[i];
+    if (!Array.isArray(item.recipe)) item.recipe = [];
+    const existing = item.recipe.find(r => r.name === name);
+    if (existing) existing.qty += qty; else item.recipe.push({ name, qty });
+    saveMenuData();
+    renderMenuEditorItems();
+    toast('Ingredient/container assigned');
+  }
+
+  function removeItemRecipe(catIdx, i, recipeIdx) {
+    const item = menuData[catIdx].items[i];
+    if (!item || !item.recipe) return;
+    item.recipe.splice(recipeIdx, 1);
+    saveMenuData();
+    renderMenuEditorItems();
+  }
+
+  function formatClock(date) {
+    if (!(date instanceof Date) || isNaN(date)) return '-';
+    let hours = date.getHours();
+    const ampm = hours >= 12 ? 'PM' : 'AM';
+    hours = hours % 12 || 12;
+    const minutes = String(date.getMinutes()).padStart(2, '0');
+    return `${hours}:${minutes} ${ampm}`;
+  }
+
+  function formatStamp(date) {
+    if (!(date instanceof Date) || isNaN(date)) return '';
+    return `${date.getMonth()+1}/${date.getDate()} ${formatClock(date)}`;
+  }
+
+  function addMinutes(date, mins) {
+    return new Date(date.getTime() + (Number(mins) || 0) * 60000);
+  }
+
+  function displayReadyAt(entry) {
+    if (!entry.readyAtIso) return '-';
+    return formatClock(new Date(entry.readyAtIso));
+  }
+
+  /* =============================================
+     DYNAMIC MENU RENDERING
+  ============================================= */
+  function buildUI() {
+    const tabs = document.getElementById('catTabs');
+    const container = document.getElementById('menuContainer');
+    tabs.innerHTML = '';
+    container.innerHTML = '';
+
+    if (activeCatIdx >= menuData.length) activeCatIdx = 0;
+    menuData.forEach((cat, idx) => {
+      // Build Tabs
+      const btn = document.createElement('button');
+      btn.className = `cat-tab ${idx === activeCatIdx ? 'active' : ''}`;
+      btn.textContent = cat.name;
+      btn.onclick = (e) => {
+        activeCatIdx = idx;
+        document.querySelectorAll('.cat-tab').forEach(b => b.classList.remove('active'));
+        e.target.classList.add('active');
+        document.querySelectorAll('.cat-panel').forEach(p => p.style.display = 'none');
+        document.getElementById(`panel${idx}`).style.display = 'block';
+      };
+      tabs.appendChild(btn);
+
+      // Build Panels
+      const panel = document.createElement('div');
+      panel.id = `panel${idx}`;
+      panel.className = 'cat-panel';
+      panel.style.display = idx === activeCatIdx ? 'block' : 'none';
+
+      let itemsHtml = '<div class="items-grid">';
+      cat.items.forEach(item => {
+        const safeName = item.name.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
+        itemsHtml += `
+          <button class="item-btn" data-key="${esc(item.name)}" onclick="addItem('${safeName}', ${item.price})">
+            <div class="item-name">${esc(item.name)}</div>
+            <div class="item-price">₱${item.price}</div>
+          </button>`;
+      });
+      itemsHtml += '</div>';
+      panel.innerHTML = itemsHtml;
+      container.appendChild(panel);
+    });
+    refreshBadges();
+  }
+
+  /* =============================================
+     MENU MANAGER (CRUD)
+  ============================================= */
+  function openMenuModal() {
+    if (!requireSynced()) return;
+    refreshCategorySelect();
+    renderMenuEditorItems();
+    document.getElementById('menuModal').classList.add('open');
+  }
+
+  function closeMenuModal() {
+    document.getElementById('menuModal').classList.remove('open');
+    saveMenuData();
+    buildUI();
+  }
+
+  function saveMenuData() {
+    cache('ib_menu', menuData);
+    Sync.write({ menu: menuData });
+  }
+
+  function refreshCategorySelect() {
+    const sel = document.getElementById('editCatSelect');
+    sel.innerHTML = menuData.map((c, i) => `<option value="${i}">${esc(c.name)}</option>`).join('');
+  }
+
+  function renderMenuEditorItems() {
+    const catIdx = document.getElementById('editCatSelect').value;
+    const container = document.getElementById('menuEditorItems');
+    if(catIdx === "" || !menuData[catIdx]) {
+      container.innerHTML = '<div class="cart-empty">No categories yet. Add a new category below.</div>';
+      return;
+    }
+    const cat = menuData[catIdx];
+    const supplyOptions = inventoryOptionsHtml();
+
+    let html = `
+      <div style="display:flex; justify-content:space-between; margin-bottom:10px;">
+        <h3 style="font-size:1.1rem">Items in ${esc(cat.name)}</h3>
+        <button class="crud-btn btn-red" onclick="deleteCategory(${catIdx})">🗑 Delete Entire Category</button>
+      </div>`;
+
+    cat.items.forEach((item, i) => {
+      if (!Array.isArray(item.recipe)) item.recipe = [];
+      html += `
+        <div class="menu-crud-row" style="flex-direction: column; align-items: stretch;">
+          <div style="display:flex; gap:10px; align-items:center;">
+            <input type="text" value="${esc(item.name)}" onchange="updateItem(${catIdx}, ${i}, 'name', this.value)" style="flex:1;">
+            <input type="number" value="${item.price}" onchange="updateItem(${catIdx}, ${i}, 'price', this.value)" style="flex:0 0 100px; max-width:100px;">
+            <button class="crud-btn btn-red" onclick="deleteItem(${catIdx}, ${i})">X</button>
+          </div>
+          <div style="margin-top:10px; padding-top:10px; border-top: 1px dashed var(--border);">
+            <div style="font-size:0.8rem; font-weight:800; text-transform:uppercase; color: var(--txt-3); margin-bottom:6px;">Ingredients / containers per order</div>
+            <div style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:8px;">
+              ${renderItemRecipeChips(catIdx, i, item)}
+            </div>
+            <div style="display:flex; gap:8px;">
+              <select id="recipeItemSelect_${catIdx}_${i}" style="flex:2; padding:8px; border:1px solid #ccc; border-radius:6px;">${supplyOptions}</select>
+              <input type="number" id="recipeQty_${catIdx}_${i}" min="1" value="1" style="flex:0 0 70px; max-width:70px; padding:8px; border:1px solid #ccc; border-radius:6px;">
+              <button class="crud-btn btn-green" onclick="addItemRecipe(${catIdx}, ${i})">+ Add</button>
+            </div>
+          </div>
+        </div>`;
+    });
+
+    html += `
+      <div class="menu-crud-row" style="background:var(--green-lt); border-color:var(--green);">
+        <input type="text" id="newItemName_${catIdx}" placeholder="New Item Name">
+        <input type="number" id="newItemPrice_${catIdx}" placeholder="Price">
+        <button class="crud-btn btn-green" onclick="addNewItem(${catIdx})">➕ Add</button>
+      </div>`;
+    
+    container.innerHTML = html;
+  }
+
+  function addCategory() {
+    const input = document.getElementById('newCatName');
+    const name = input.value.trim();
+    if(!name) return toast('Enter a category name', '#C62828');
+
+    menuData.push({ name, items: [] });
+    saveMenuData();
+    refreshCategorySelect();
+    document.getElementById('editCatSelect').value = menuData.length - 1;
+    input.value = '';
+    renderMenuEditorItems();
+    buildUI();
+    toast('Category Added');
+  }
+
+  function deleteCategory(catIdx) {
+    catIdx = Number(catIdx);
+    if(!menuData[catIdx]) return;
+    if(!confirm(`Delete "${menuData[catIdx].name}" and all items in this category?`)) return;
+
+    menuData.splice(catIdx, 1);
+    saveMenuData();
+    refreshCategorySelect();
+
+    if(menuData.length) {
+      document.getElementById('editCatSelect').value = Math.min(catIdx, menuData.length - 1);
+    }
+
+    renderMenuEditorItems();
+    buildUI();
+    toast('Category Deleted');
+  }
+
+  function updateItem(catIdx, itemIdx, field, val) {
+    if(field === 'price') val = parseFloat(val) || 0;
+    menuData[catIdx].items[itemIdx][field] = val;
+    saveMenuData();
+  }
+
+  function addNewItem(catIdx) {
+    const name = document.getElementById(`newItemName_${catIdx}`).value.trim();
+    const price = parseFloat(document.getElementById(`newItemPrice_${catIdx}`).value) || 0;
+    if(name && price > 0) {
+      menuData[catIdx].items.push({name, price, recipe: []});
+      saveMenuData();
+      renderMenuEditorItems();
+      toast('Item Added');
+    }
+  }
+
+  function deleteItem(catIdx, itemIdx) {
+    if(confirm('Remove this item?')) {
+      menuData[catIdx].items.splice(itemIdx, 1);
+      saveMenuData();
+      renderMenuEditorItems();
+    }
+  }
+
+  /* =============================================
+     CART LOGIC
+  ============================================= */
+  function addItem(name, price) {
+    const found = cart.find(i => i.name === name);
+    if (found) found.qty++; else cart.push({ name, price, qty: 1 });
+    renderCart(); refreshBadges(); calcChange();
+  }
+
+  function changeQty(idx, d) {
+    cart[idx].qty += d;
+    if (cart[idx].qty <= 0) cart.splice(idx, 1);
+    renderCart(); refreshBadges(); calcChange();
+  }
+
+  function renderCart() {
+    const body = document.getElementById('cartBody');
+    const foot = document.getElementById('cartFoot');
+    if (!cart.length) {
+      body.innerHTML = '<div class="cart-empty">No items yet — tap a menu item to start.</div>';
+      foot.style.display = 'none'; return;
+    }
+    let html = '';
+    cart.forEach((item, idx) => {
+      html += `
+        <div class="cart-row">
+          <div class="cart-info">
+            <div class="cart-iname">${esc(item.name)}</div>
+            <div class="cart-iprice">₱${item.price} each</div>
+          </div>
+          <div class="qty-ctrl">
+            <button class="qbtn" onclick="changeQty(${idx},-1)">−</button>
+            <span class="qnum">${item.qty}</span>
+            <button class="qbtn" onclick="changeQty(${idx}, 1)">+</button>
+          </div>
+          <div class="cart-subtotal">₱${item.price * item.qty}</div>
+        </div>`;
+    });
+    body.innerHTML = html;
+    foot.style.display = 'block';
+    document.getElementById('cartTotal').textContent = '₱' + cart.reduce((s, i) => s + i.price * i.qty, 0);
+  }
+
+  /* =============================================
+     UI HELPERS
+  ============================================= */
+  function refreshBadges() {
+    document.querySelectorAll('.item-btn').forEach(btn => {
+      const key = btn.getAttribute('data-key');
+      const found = cart.find(i => i.name === key);
+      const old = btn.querySelector('.item-qty-badge');
+      if (old) old.remove();
+      if (found) {
+        btn.classList.add('in-cart');
+        const b = document.createElement('div');
+        b.className = 'item-qty-badge'; b.textContent = found.qty;
+        btn.appendChild(b);
+      } else { btn.classList.remove('in-cart'); }
+    });
+  }
+
+  function clearCart() {
+    cart = []; renderCart(); refreshBadges();
+    document.getElementById('customerNameIn').value = '';
+    document.getElementById('cashIn').value = '';
+    document.getElementById('changeDsp').style.display = 'none';
+    document.getElementById('notesIn').value = '';
+    readyMinutes = 10;
+    setActiveButton(document.getElementById('readyBtns'), '10');
+    setMode('Unpaid');
+    updateReadyPreview();
+  }
+
+  /* =============================================
+     PAYMENT & LOG
+  ============================================= */
+  function setActiveButton(container, value) {
+    if (!container) return;
+    container.querySelectorAll('button').forEach(b => {
+      const isActive = b.textContent.trim().startsWith(String(value));
+      b.classList.toggle('active', isActive);
+    });
+  }
+
+  function setPaymentButtons(container, mode) {
+    if (!container) return;
+    container.querySelectorAll('.pm-btn').forEach(b => {
+      const label = b.textContent.replace(/[^A-Za-z]/g, '');
+      b.classList.toggle('active', label.toLowerCase() === String(mode).toLowerCase());
+    });
+  }
+
+  function setMode(mode, btn) {
+    payMode = mode;
+    setPaymentButtons(btn ? btn.closest('.pay-modes') : document.getElementById('orderPayModes'), mode);
+    document.getElementById('cashWrap').style.display = mode === 'Cash' ? 'block' : 'none';
+    calcChange();
+  }
+
+  function setReadyMinutes(mins, btn) {
+    readyMinutes = Number(mins) || 10;
+    setActiveButton(btn ? btn.closest('.ready-options') : document.getElementById('readyBtns'), readyMinutes);
+    updateReadyPreview();
+  }
+
+  function updateReadyPreview() {
+    const preview = document.getElementById('readyPreview');
+    if (!preview) return;
+    preview.textContent = `Order will be ready at ${formatClock(addMinutes(new Date(), readyMinutes))}`;
+  }
+
+  function calcChange() {
+    const total = cart.reduce((s, i) => s + i.price * i.qty, 0);
+    const tendered = parseFloat(document.getElementById('cashIn').value) || 0;
+    const dsp = document.getElementById('changeDsp');
+    if (!total || tendered <= 0 || payMode !== 'Cash') { dsp.style.display = 'none'; return; }
+    
+    dsp.style.display = 'block';
+    const diff = tendered - total;
+    document.getElementById('changeBox').className = diff >= 0 ? 'change-box' : 'change-box neg';
+    document.getElementById('changeLbl').textContent = diff >= 0 ? 'Change' : 'Short by';
+    document.getElementById('changeAmt').textContent = '₱' + Math.abs(diff).toFixed(2);
+  }
+
+  function getNextSaleId() {
+    return log.reduce((max, e) => Math.max(max, Number(e.id) || 0), 0) + 1;
+  }
+
+  function getOrderNo(entry) {
+    const orderNo = String(entry.orderNo || '').trim();
+    return orderNo || entry.id;
+  }
+
+  function logSale() {
+    if (!cart.length) return toast('⚠ Cart is empty!', '#C62828');
+    const total = cart.reduce((s, i) => s + i.price * i.qty, 0);
+    const tendered = parseFloat(document.getElementById('cashIn').value) || 0;
+    
+    if (payMode === 'Cash' && tendered < total) return toast('⚠ Insufficient cash!', '#C62828');
+
+    const now = new Date();
+    const readyAt = addMinutes(now, readyMinutes);
+    const inventoryUsed = computeInventoryUsed(cart);
+
+    log.push({
+      key: newKey(),
+      id: getNextSaleId(),
+      customerName: document.getElementById('customerNameIn').value.trim(),
+      createdAtIso: now.toISOString(),
+      ts: formatStamp(now),
+      etaMinutes: readyMinutes,
+      readyAtIso: readyAt.toISOString(),
+      items: [...cart],
+      total,
+      payMode,
+      tendered: payMode === 'Cash' ? tendered : 0,
+      notes: document.getElementById('notesIn').value.trim(),
+      status: 'pending',
+      inventoryUsed
+    });
+
+    saveLog();
+    consumeInventory(inventoryUsed);
+    rebuildLog(); refreshStats(); clearCart();
+    toast(`✅ Order logged! Ready at ${formatClock(readyAt)}`);
+  }
+
+  function rebuildLog() {
+    const tbody = document.getElementById('logBody');
+
+    const pendingCount = log.filter(e => e.status !== 'done').length;
+    const doneCount = log.length - pendingCount;
+    document.getElementById('cntPending').textContent = pendingCount;
+    document.getElementById('cntDone').textContent = doneCount;
+
+    const rows = [...log].reverse().filter(e => (e.status === 'done' ? 'done' : 'pending') === logFilter);
+    if (!rows.length) {
+      tbody.innerHTML = `<tr><td colspan="9" class="cart-empty">${logFilter === 'done' ? 'No completed orders yet.' : 'No active orders right now.'}</td></tr>`;
+      return;
+    }
+
+    tbody.innerHTML = rows.map(e => {
+      const orderNo = getOrderNo(e);
+      const payment = e.payMode || 'Unpaid';
+      const status = e.status === 'done' ? 'done' : 'pending';
+      const itemsOrdered = e.items.map(i => `${esc(i.name)} ×${i.qty}`).join(', ');
+      const actions = `<div class="log-actions">
+              <button class="btn btn-ghost" onclick="printReceipt('${e.key}')">Print</button>
+              <button class="btn btn-ghost" onclick="openOrderEditModal('${e.key}')">Edit</button>
+              ${status === 'pending'
+                ? `<button class="btn btn-success" onclick="markDone('${e.key}')">Done</button>`
+                : `<button class="btn btn-ghost" onclick="reopenOrder('${e.key}')">↩ Active</button>`}
+              <button class="btn btn-ghost" onclick="delLog('${e.key}')">Del</button>
+            </div>`;
+      
+      return `
+        <tr>
+          <td><span class="order-no">#${orderNo}</span></td>
+          <td>${esc(e.customerName) || '—'}</td>
+          <td>${esc(e.ts)}</td>
+          <td>${displayReadyAt(e)}</td>
+          <td><strong>${orderItemCount(e)}</strong></td>
+          <td style="white-space: normal; max-width: 220px; font-size: 0.85rem; color: var(--txt-2); font-weight: 500;">${itemsOrdered}</td>
+          <td><strong>₱${e.total}</strong></td>
+          <td><span class="badge b-${payment.toLowerCase()}">${payment}</span></td>
+          <td>${actions}</td>
+        </tr>
+      `;
+    }).join('');
+  }
+
+  function setLogFilter(filter, btn) {
+    logFilter = filter === 'done' ? 'done' : 'pending';
+    document.querySelectorAll('.log-tab').forEach(b => b.classList.remove('active'));
+    const active = btn || document.getElementById(logFilter === 'done' ? 'logTabDone' : 'logTabPending');
+    if (active) active.classList.add('active');
+    rebuildLog();
+  }
+
+  function markDone(id) {
+    const entry = findOrder(id);
+    if (!entry) return toast('⚠ Record not found!', '#C62828');
+    if (!isPaid(entry)) { openPayModal(id); return; }
+    entry.status = 'done';
+    saveLog();
+    rebuildLog();
+    refreshStats();
+    toast('✅ Done — moved to the Done tab');
+  }
+
+  function openPayModal(id) {
+    const entry = findOrder(id);
+    if (!entry) return toast('⚠ Record not found!', '#C62828');
+    payModalId = id;
+    payModalMode = null;
+    document.getElementById('payModalTitle').textContent = `Done — Order #${getOrderNo(entry)}`;
+    const who = entry.customerName ? esc(entry.customerName) + ' · ' : '';
+    document.getElementById('payModalSummary').innerHTML = `${who}Total <strong>₱${entry.total}</strong> — record how the customer paid to complete this order.`;
+    setPaymentButtons(document.getElementById('payModalModes'), '');
+    document.getElementById('payCashIn').value = '';
+    document.getElementById('payCashWrap').style.display = 'none';
+    document.getElementById('payChangeDsp').style.display = 'none';
+    document.getElementById('payModal').classList.add('open');
+  }
+
+  function closePayModal() {
+    document.getElementById('payModal').classList.remove('open');
+    payModalId = null;
+  }
+
+  function setPayModalMode(mode, btn) {
+    payModalMode = mode;
+    setPaymentButtons(document.getElementById('payModalModes'), mode);
+    document.getElementById('payCashWrap').style.display = mode === 'Cash' ? 'block' : 'none';
+    calcPayChange();
+  }
+
+  function calcPayChange() {
+    const entry = findOrder(payModalId);
+    const total = entry ? entry.total : 0;
+    const tendered = parseFloat(document.getElementById('payCashIn').value) || 0;
+    const dsp = document.getElementById('payChangeDsp');
+    if (!total || tendered <= 0 || payModalMode !== 'Cash') { dsp.style.display = 'none'; return; }
+
+    dsp.style.display = 'block';
+    const diff = tendered - total;
+    document.getElementById('payChangeBox').className = diff >= 0 ? 'change-box' : 'change-box neg';
+    document.getElementById('payChangeLbl').textContent = diff >= 0 ? 'Change' : 'Short by';
+    document.getElementById('payChangeAmt').textContent = '₱' + Math.abs(diff).toFixed(2);
+  }
+
+  function confirmPayDone() {
+    const entry = findOrder(payModalId);
+    if (!entry) return toast('⚠ Record not found!', '#C62828');
+    if (!payModalMode) return toast('Select a payment method.', '#C62828');
+    const tendered = parseFloat(document.getElementById('payCashIn').value) || 0;
+    if (payModalMode === 'Cash' && tendered < entry.total) return toast('⚠ Insufficient cash!', '#C62828');
+    entry.payMode = payModalMode;
+    entry.tendered = payModalMode === 'Cash' ? tendered : 0;
+    entry.status = 'done';
+    saveLog();
+    rebuildLog();
+    refreshStats();
+    closePayModal();
+    toast(`✅ Paid (${payModalMode}) + done — moved to the Done tab`);
+  }
+
+  function reopenOrder(id) {
+    const entry = findOrder(id);
+    if (!entry) return toast('⚠ Record not found!', '#C62828');
+    entry.status = 'pending';
+    saveLog();
+    rebuildLog();
+    refreshStats();
+    toast('↩ Moved back to Active');
+  }
+
+  function openOrderEditModal(id) {
+    const entry = findOrder(id);
+    if (!entry) return toast('⚠ Record not found!', '#C62828');
+
+    editOrderId = entry.key;
+    editItems = entry.items.map(i => ({...i}));
+    editPayMode = entry.payMode || 'Unpaid';
+    editStatus = entry.status === 'done' ? 'done' : 'pending';
+    editReadyMinutes = Number(entry.etaMinutes) || 10;
+    editReadyDirty = false;
+
+    document.getElementById('editOrderTitle').textContent = `Edit Order #${getOrderNo(entry)}`;
+    document.getElementById('editCustomerNameIn').value = entry.customerName || '';
+    document.getElementById('editNotesIn').value = entry.notes || '';
+    document.getElementById('editCashIn').value = entry.tendered || '';
+
+    setActiveButton(document.getElementById('editReadyBtns'), editReadyMinutes);
+    setEditMode(editPayMode);
+    updateEditReadyPreview();
+    refreshEditAddSelect();
+    renderEditItems();
+    document.getElementById('orderEditModal').classList.add('open');
+  }
+
+  function closeOrderEditModal() {
+    document.getElementById('orderEditModal').classList.remove('open');
+    editOrderId = null;
+    editItems = [];
+  }
+
+  function setEditReadyMinutes(mins, btn) {
+    editReadyMinutes = Number(mins) || 10;
+    editReadyDirty = true;
+    setActiveButton(btn ? btn.closest('.ready-options') : document.getElementById('editReadyBtns'), editReadyMinutes);
+    updateEditReadyPreview();
+  }
+
+  function updateEditReadyPreview() {
+    const preview = document.getElementById('editReadyPreview');
+    const entry = findOrder(editOrderId);
+    if (!preview) return;
+    if (!editReadyDirty && entry && entry.readyAtIso) {
+      preview.textContent = `Current ready time: ${displayReadyAt(entry)}`;
+      return;
+    }
+    preview.textContent = `Order will be ready at ${formatClock(addMinutes(new Date(), editReadyMinutes))}`;
+  }
+
+  function setEditMode(mode, btn) {
+    editPayMode = mode;
+    setPaymentButtons(btn ? btn.closest('.pay-modes') : document.getElementById('editPayModes'), mode);
+    document.getElementById('editCashWrap').style.display = mode === 'Cash' ? 'block' : 'none';
+    calcEditChange();
+  }
+
+  function calcEditChange() {
+    const total = orderTotal(editItems);
+    const tendered = parseFloat(document.getElementById('editCashIn').value) || 0;
+    const dsp = document.getElementById('editChangeDsp');
+    if (!total || tendered <= 0 || editPayMode !== 'Cash') { dsp.style.display = 'none'; return; }
+
+    dsp.style.display = 'block';
+    const diff = tendered - total;
+    document.getElementById('editChangeBox').className = diff >= 0 ? 'change-box' : 'change-box neg';
+    document.getElementById('editChangeLbl').textContent = diff >= 0 ? 'Change' : 'Short by';
+    document.getElementById('editChangeAmt').textContent = '₱' + Math.abs(diff).toFixed(2);
+  }
+
+  function renderEditItems() {
+    const body = document.getElementById('editItemsBody');
+    if (!editItems.length) {
+      body.innerHTML = '<div class="cart-empty">No items in this order.</div>';
+    } else {
+      body.innerHTML = editItems.map((item, idx) => `
+        <div class="edit-item-row">
+          <div>
+            <div class="cart-iname">${esc(item.name)}</div>
+            <div class="cart-iprice">₱${item.price} each</div>
+          </div>
+          <div class="qty-ctrl">
+            <button class="qbtn" onclick="changeEditQty(${idx},-1)">−</button>
+            <span class="qnum">${item.qty}</span>
+            <button class="qbtn" onclick="changeEditQty(${idx},1)">+</button>
+          </div>
+          <button class="crud-btn btn-red" onclick="removeEditItem(${idx})">Remove</button>
+        </div>
+      `).join('');
+    }
+    document.getElementById('editOrderTotal').textContent = '₱' + orderTotal(editItems);
+    calcEditChange();
+  }
+
+  function changeEditQty(idx, d) {
+    if (!editItems[idx]) return;
+    editItems[idx].qty += d;
+    if (editItems[idx].qty <= 0) editItems.splice(idx, 1);
+    renderEditItems();
+  }
+
+  function removeEditItem(idx) {
+    editItems.splice(idx, 1);
+    renderEditItems();
+  }
+
+  function refreshEditAddSelect() {
+    const sel = document.getElementById('editAddItemSelect');
+    let html = '';
+    menuData.forEach((cat, catIdx) => {
+      if (!cat.items.length) return;
+      html += `<optgroup label="${esc(cat.name)}">`;
+      cat.items.forEach((item, itemIdx) => {
+        html += `<option value="${catIdx}|${itemIdx}">${esc(item.name)} - ₱${item.price}</option>`;
+      });
+      html += '</optgroup>';
+    });
+    sel.innerHTML = html || '<option value="">No menu items available</option>';
+  }
+
+  function addEditSelectedItem() {
+    const value = document.getElementById('editAddItemSelect').value;
+    if (!value) return;
+    const [catIdx, itemIdx] = value.split('|').map(Number);
+    const item = menuData[catIdx] && menuData[catIdx].items[itemIdx];
+    if (!item) return;
+    const found = editItems.find(i => i.name === item.name);
+    if (found) found.qty++;
+    else editItems.push({ name: item.name, price: item.price, qty: 1 });
+    renderEditItems();
+  }
+
+  function saveOrderEdit() {
+    const entry = findOrder(editOrderId);
+    if (!entry) return toast('⚠ Record not found!', '#C62828');
+    if (!editItems.length) return toast('Order needs at least one item.', '#C62828');
+
+    const total = orderTotal(editItems);
+    const tendered = parseFloat(document.getElementById('editCashIn').value) || 0;
+    if (editPayMode === 'Cash' && tendered < total) return toast('⚠ Insufficient cash!', '#C62828');
+    if (editStatus === 'done' && editPayMode === 'Unpaid') return toast('Record payment before marking Done.', '#C62828');
+
+    const oldInventoryUsed = entry.inventoryUsed || [];
+    const newInventoryUsed = computeInventoryUsed(editItems);
+
+    entry.customerName = document.getElementById('editCustomerNameIn').value.trim();
+    entry.notes = document.getElementById('editNotesIn').value.trim();
+    entry.items = editItems.map(i => ({...i}));
+    entry.total = total;
+    entry.payMode = editPayMode;
+    entry.tendered = editPayMode === 'Cash' ? tendered : 0;
+    entry.status = editStatus;
+    entry.etaMinutes = editReadyMinutes;
+    entry.inventoryUsed = newInventoryUsed;
+    if (editReadyDirty || !entry.readyAtIso) {
+      entry.readyAtIso = addMinutes(new Date(), editReadyMinutes).toISOString();
+    }
+
+    saveLog();
+    restoreInventory(oldInventoryUsed);
+    consumeInventory(newInventoryUsed);
+    rebuildLog();
+    refreshStats();
+    closeOrderEditModal();
+    toast('✅ Order updated!');
+  }
+
+  function printReceipt(id) {
+    const entry = findOrder(id);
+    if (!entry) return toast('⚠ Record not found!', '#C62828');
+
+    // Create or grab hidden printing iframe
+    const orderNo = getOrderNo(entry);
+    let iframe = document.getElementById('receiptIframe');
+    if (!iframe) {
+      iframe = document.createElement('iframe');
+      iframe.id = 'receiptIframe';
+      iframe.style.position = 'absolute';
+      iframe.style.width = '0px';
+      iframe.style.height = '0px';
+      iframe.style.border = 'none';
+      document.body.appendChild(iframe);
+    }
+
+    // Format ordered item rows
+    const itemsHtml = entry.items.map(i => `
+      <tr>
+        <td style="padding: 5px 0;">
+          ${esc(i.name)}<br>
+          <span style="font-size: 12px; color: #666;">${i.qty} x P${i.price}</span>
+        </td>
+        <td style="text-align: right; padding: 5px 0; vertical-align: bottom;">P${i.price * i.qty}</td>
+      </tr>
+    `).join('');
+    const customerLine = entry.customerName ? `<div><strong>Customer:</strong> ${esc(entry.customerName)}</div>` : '';
+    const notesLine = entry.notes ? `<div><strong>Notes:</strong> ${esc(entry.notes)}</div>` : '';
+    const paid = isPaid(entry);
+    const showCash = entry.payMode === 'Cash' && entry.tendered > 0;
+    const cashDiff = entry.tendered - entry.total;
+    const cashLabel = cashDiff >= 0 ? 'Change' : 'Short by';
+    const cashLines = showCash ? `
+      <div><strong>Cash Tendered:</strong> P${entry.tendered.toFixed(2)}</div>
+      <div><strong>${cashLabel}:</strong> P${Math.abs(cashDiff).toFixed(2)}</div>
+    ` : '';
+    const paidBanner = `
+      <div class="divider"></div>
+      <div class="text-center paid-banner">*** ${paid ? 'PAID' : 'UNPAID'} ***</div>
+    `;
+
+    // Receipt body
+    const receiptBody = `
+      <div class="text-center">
+        <div class="header">INSAN BIRYANI</div>
+        <div style="font-size: 12px; font-weight: bold;">Night Market POS</div>
+        <div style="font-size: 11px; color: #444;">Gapan City</div>
+      </div>
+      <div class="divider"></div>
+      ${customerLine}
+      <div><strong>Date:</strong> ${esc(entry.ts)}</div>
+      <div><strong>Ready:</strong> ${displayReadyAt(entry)}</div>
+      <div><strong>Payment:</strong> ${esc(entry.payMode || 'Unpaid')}</div>
+      ${cashLines}
+      ${notesLine}
+      <div class="divider"></div>
+      <table>
+        ${itemsHtml}
+      </table>
+      <div class="divider"></div>
+      <table>
+        <tr class="total-row">
+          <td>TOTAL:</td>
+          <td class="text-right">P${entry.total}</td>
+        </tr>
+      </table>
+      ${paidBanner}
+      <div class="divider"></div>
+      <div class="text-center" style="font-size: 12px; margin-top: 12px; letter-spacing: 0.5px;">
+        THANK YOU, COME AGAIN!
+      </div>
+      <div class="divider"></div>
+      <div class="text-center receipt-order-no">Order # ${orderNo}</div>
+    `;
+
+    // Receipt HTML Blueprint (Styled for standard 58mm thermal rolls)
+    const receiptContent = `
+      <!DOCTYPE html>
+      <html>
+      <head>
+        <meta charset="UTF-8">
+        <title>Receipt #${orderNo}</title>
+        <style>
+          @page { margin: 0; }
+          body {
+            font-family: 'Courier New', Courier, monospace;
+            width: 58mm;
+            margin: 0;
+            padding: 0;
+            font-size: 15px;          /* sized to fit a 58mm roll, slightly larger for readability */
+            color: #000;
+            background: #fff;
+          }
+          .text-center { text-align: center; }
+          .text-right { text-align: right; }
+          .divider { border-top: 1px dashed #000; margin: 8px 0; }
+          .header { font-size: 20px; font-weight: bold; margin-bottom: 2px; }
+          table { width: 100%; border-collapse: collapse; }
+          .total-row { font-size: 17px; font-weight: bold; }
+          /* Order number — emphasised at the bottom-center, kept within the roll width */
+          .receipt-order-no { font-size: 28px; font-weight: bold; line-height: 1.1; margin-top: 6px; }
+          .paid-banner { font-size: 18px; font-weight: bold; letter-spacing: 1px; margin: 6px 0; }
+        </style>
+      </head>
+      <body>
+        ${receiptBody}
+        <script>
+          window.onload = function() {
+            window.print();
+          };
+        <\/script>
+      </body>
+      </html>
+    `;
+
+    const doc = iframe.contentWindow.document;
+    doc.open();
+    doc.write(receiptContent);
+    doc.close();
+  }
+
+  function delLog(id) {
+    if(!confirm('Delete this record?')) return;
+    const entry = findOrder(id);
+    if (entry) restoreInventory(entry.inventoryUsed || []);
+    log = log.filter(x => x.key !== id);
+    saveLog();
+    rebuildLog(); refreshStats();
+  }
+
+  function clearSalesLog() {
+    if (!log.length) return toast('⚠ Log is already empty!', '#C62828');
+    
+    if (confirm('💥 WARNING: This will permanently delete ALL sales records on EVERY device. Make sure you exported your CSV first!\n\nDo you want to reset?')) {
+      log = [];
+      saveLog();
+      rebuildLog();
+      refreshStats();
+      toast('🗑 Sales Log Reset!');
+    }
+  }
+
+  function refreshStats() {
+    const completed = log.filter(isCompletedSale);
+    const total = completed.reduce((s, e) => s + e.total, 0);
+    const ranked = salesByItem(completed);
+    const itemsCt = ranked.reduce((s, r) => s + r.qty, 0);
+    const bestSeller = ranked.length ? ranked[0].name : '—';
+
+    document.getElementById('hdrTotal').textContent = '₱' + total.toLocaleString();
+    document.getElementById('stTxns').textContent = completed.length;
+    document.getElementById('stItems').textContent = itemsCt;
+    document.getElementById('stBest').textContent = bestSeller;
+  }
+
+  /* =============================================
+     SALES SUMMARY (per-item dashboard)
+  ============================================= */
+  function openSummaryModal() {
+    renderSalesSummary();
+    document.getElementById('summaryModal').classList.add('open');
+  }
+
+  function closeSummaryModal() {
+    document.getElementById('summaryModal').classList.remove('open');
+  }
+
+  function renderSalesSummary() {
+    const completed = log.filter(isCompletedSale);
+    const ranked = salesByItem(completed);
+    const totalItems = ranked.reduce((s, r) => s + r.qty, 0);
+    const totalSales = completed.reduce((s, e) => s + e.total, 0);
+
+    document.getElementById('summaryTotals').innerHTML = `
+      <div><div class="summary-tot-v">${completed.length}</div><div class="summary-tot-l">Orders</div></div>
+      <div><div class="summary-tot-v">${totalItems}</div><div class="summary-tot-l">Items</div></div>
+      <div><div class="summary-tot-v">₱${totalSales.toLocaleString()}</div><div class="summary-tot-l">Sales</div></div>
+    `;
+
+    const list = document.getElementById('summaryList');
+    if (!ranked.length) {
+      list.innerHTML = '<div class="cart-empty">No completed sales yet tonight.</div>';
+      return;
+    }
+
+    const maxQty = ranked[0].qty || 1;
+    list.innerHTML = ranked.map(r => {
+      const pct = Math.max(6, Math.round((r.qty / maxQty) * 100));
+      return `
+        <div class="summary-row">
+          <div class="summary-name">${esc(r.name)}</div>
+          <div class="summary-qty">${r.qty}</div>
+          <div class="summary-bar-wrap"><div class="summary-bar" style="width:${pct}%"></div></div>
+          <div class="summary-rev">₱${r.revenue.toLocaleString()}</div>
+        </div>`;
+    }).join('');
+  }
+
+  /* =============================================
+     PROFIT DASHBOARD (per-night sales - COGS - fixed)
+  ============================================= */
+  function openProfitModal() {
+    if (!requireSynced()) return;
+    const el = document.getElementById('profitDate');
+    if (!el.value) {
+      const d = new Date();
+      el.value = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+    }
+    renderProfit();
+    document.getElementById('profitModal').classList.add('open');
+  }
+
+  function closeProfitModal() {
+    document.getElementById('profitModal').classList.remove('open');
+  }
+
+  function currentProfitDate() {
+    return document.getElementById('profitDate').value || '';
+  }
+
+  function renderProfit() {
+    const dateStr = currentProfitDate();
+    const p = profitForDate(dateStr);
+    const netColor = p.net >= 0 ? 'var(--green)' : 'var(--red)';
+
+    document.getElementById('profitTotals').innerHTML = `
+      <div><div class="summary-tot-v">₱${Math.round(p.revenue).toLocaleString()}</div><div class="summary-tot-l">Sales</div></div>
+      <div><div class="summary-tot-v">₱${Math.round(p.cogs).toLocaleString()}</div><div class="summary-tot-l">Cost of Goods</div></div>
+      <div><div class="summary-tot-v">₱${Math.round(p.fixed).toLocaleString()}</div><div class="summary-tot-l">Fixed Costs</div></div>
+      <div><div class="summary-tot-v" style="color:${netColor}">₱${Math.round(p.net).toLocaleString()}</div><div class="summary-tot-l">Net Profit</div></div>
+    `;
+
+    renderNightCostList();
+
+    const list = document.getElementById('profitList');
+    if (!p.rows.length) {
+      list.innerHTML = '<div class="cart-empty">No completed sales for this night.</div>';
+      return;
+    }
+    list.innerHTML = `
+      <div class="summary-row" style="font-weight:800; color:var(--txt-3); font-size:0.8rem; text-transform:uppercase;">
+        <div class="summary-name">Dish</div><div class="summary-qty">Qty</div>
+        <div class="summary-rev">Revenue</div><div class="summary-rev">Cost</div><div class="summary-rev">Profit</div><div class="summary-rev">Margin</div>
+      </div>` + p.rows.map(r => {
+        const loss = r.profit < 0;
+        return `
+        <div class="summary-row" style="${loss ? 'background:var(--red-lt); border-radius:8px;' : ''}">
+          <div class="summary-name">${esc(r.name)}</div>
+          <div class="summary-qty">${r.qty}</div>
+          <div class="summary-rev">₱${Math.round(r.revenue).toLocaleString()}</div>
+          <div class="summary-rev">₱${Math.round(r.cost).toLocaleString()}</div>
+          <div class="summary-rev" style="color:${loss ? 'var(--red)' : 'var(--green)'}">₱${Math.round(r.profit).toLocaleString()}</div>
+          <div class="summary-rev">${Math.round(r.margin * 100)}%</div>
+        </div>`;
+      }).join('');
+  }
+
+  function renderNightCostList() {
+    const dateStr = currentProfitDate();
+    const el = document.getElementById('nightCostList');
+    const list = nightCosts[dateStr] || [];
+    if (!list.length) { el.innerHTML = '<div style="font-size:0.85rem; color:var(--txt-3);">None.</div>'; return; }
+    el.innerHTML = list.map((c, i) => `
+      <div class="menu-crud-row">
+        <input type="text" value="${esc(c.label)}" onchange="updateNightCost(${i}, 'label', this.value)" style="flex:1;">
+        <input type="number" min="0" step="0.01" value="${c.amount}" onchange="updateNightCost(${i}, 'amount', this.value)" style="max-width:120px;">
+        <button class="crud-btn btn-red" onclick="deleteNightCost(${i})">X</button>
+      </div>`).join('');
+  }
+
+  function addNightCost() {
+    const dateStr = currentProfitDate();
+    if (!dateStr) return toast('Pick a night first', '#C62828');
+    const label = document.getElementById('newNightLabel').value.trim();
+    const amount = parseFloat(document.getElementById('newNightAmount').value) || 0;
+    if (!label) return toast('Enter a cost label', '#C62828');
+    if (!Array.isArray(nightCosts[dateStr])) nightCosts[dateStr] = [];
+    nightCosts[dateStr].push({ label, amount });
+    saveNightCosts();
+    document.getElementById('newNightLabel').value = '';
+    document.getElementById('newNightAmount').value = '';
+    renderProfit();
+  }
+
+  function updateNightCost(idx, field, val) {
+    const dateStr = currentProfitDate();
+    const c = (nightCosts[dateStr] || [])[idx];
+    if (!c) return;
+    if (field === 'amount') c.amount = parseFloat(val) || 0;
+    else {
+      const label = String(val).trim();
+      if (!label) { renderProfit(); return toast('Label cannot be empty', '#C62828'); }
+      c.label = label;
+    }
+    saveNightCosts();
+    renderProfit();
+  }
+
+  function deleteNightCost(idx) {
+    const dateStr = currentProfitDate();
+    if (!nightCosts[dateStr]) return;
+    nightCosts[dateStr].splice(idx, 1);
+    if (!nightCosts[dateStr].length) delete nightCosts[dateStr];
+    saveNightCosts();
+    renderProfit();
+  }
+
+  function toast(msg, bg = '#2E7D32') {
+    const el = document.getElementById('toast');
+    el.textContent = msg; el.style.background = bg;
+    el.classList.add('show');
+    setTimeout(() => el.classList.remove('show'), 2500);
+  }
+  
+  /* =============================================
+     BACKUP / RESTORE (all data as one JSON file)
+  ============================================= */
+  function openBackupModal() {
+    document.getElementById('backupModal').classList.add('open');
+  }
+
+  function closeBackupModal() {
+    document.getElementById('backupModal').classList.remove('open');
+  }
+
+  function downloadBackup() {
+    const data = {
+      app: 'insan-biryani-pos',
+      exportedAt: new Date().toISOString(),
+      ib_menu: menuData,
+      ib_log: log,
+      ib_inventory: inventory,
+      ib_fixedcosts: fixedCosts,
+      ib_nightcosts: nightCosts
+    };
+    const d = new Date();
+    const stamp = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `InsanBiryani_Backup_${stamp}.json`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    toast('✅ Backup downloaded');
+  }
+
+  // Accepts a file from downloadBackup(), or the ib_* keys copied from the old
+  // offline app's localStorage (values may still be JSON strings).
+  function restoreBackup(input) {
+    const file = input.files && input.files[0];
+    input.value = '';
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      let data;
+      try { data = JSON.parse(reader.result); } catch (e) { data = null; }
+      const keys = ['ib_menu', 'ib_log', 'ib_inventory', 'ib_supplies', 'ib_fixedcosts', 'ib_nightcosts'];
+      if (!data || typeof data !== 'object' || !keys.some(k => data[k] != null)) {
+        return toast('⚠ Not a valid backup file', '#C62828');
+      }
+      if (!confirm('Replace ALL current data (menu, orders, inventory, costs) with this backup?\n\nThis changes the data on every device.')) return;
+
+      menuData = JSON.parse(DEFAULT_MENU);
+      log = []; inventory = []; fixedCosts = []; nightCosts = {};
+      loadData(k => data[k]);
+
+      cache('ib_menu', menuData);
+      cache('ib_log', log);
+      cache('ib_inventory', inventory);
+      cache('ib_fixedcosts', fixedCosts);
+      cache('ib_nightcosts', nightCosts);
+      syncedOrders = new Map(log.map(e => [e.key, canon(e)]));
+      Sync.write({
+        menu: menuData,
+        inventory,
+        fixedcosts: fixedCosts,
+        nightcosts: nightCosts,
+        orders: Object.fromEntries(log.map(e => [e.key, e]))
+      });
+
+      buildUI();
+      rebuildLog();
+      refreshStats();
+      renderLowStockBanner();
+      renderInventoryList();
+      renderFixedCostsEditor();
+      closeBackupModal();
+      toast(`✅ Restored ${log.length} orders`);
+    };
+    reader.readAsText(file);
+  }
+
+  /* =============================================
+     DYNAMIC FILE EXPORT
+  ============================================= */
+  function exportCSV() {
+    if (!log.length) return toast('⚠ No sales records to export!', '#C62828');
+
+    let csv = "Order Number,Customer,Created Time,Ready At,Qty,Items,Total,Cost,Profit,Payment,Status,Notes\n";
+    log.forEach(e => {
+      const items = e.items.map(i => `${i.name} x${i.qty}`).join('; ');
+      const cost = (e.items || []).reduce((s, i) => s + itemUnitCost(i.name) * (Number(i.qty) || 0), 0);
+      csv += [
+        getOrderNo(e),
+        e.customerName,
+        e.ts,
+        displayReadyAt(e),
+        orderItemCount(e),
+        items,
+        e.total,
+        Math.round(cost),
+        Math.round((Number(e.total) || 0) - cost),
+        e.payMode || 'Unpaid',
+        e.status === 'done' ? 'Done' : 'Pending',
+        e.notes
+      ].map(csvCell).join(',') + '\n';
+    });
+    
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url  = URL.createObjectURL(blob);
+    const a    = document.createElement('a');
+    
+    const d    = new Date();
+    const yyyy = d.getFullYear();
+    const mm   = String(d.getMonth() + 1).padStart(2, '0');
+    const dd   = String(d.getDate()).padStart(2, '0');
+    
+    a.href     = url;
+    a.download = `InsanBiryani_Sales_${yyyy}-${mm}-${dd}.csv`;
+    
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    
+    toast('✅ CSV Exported!');
+  }
+</script>
+</body>
+</html>
